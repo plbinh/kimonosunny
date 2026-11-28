@@ -1,13 +1,15 @@
 import { findPlan } from "@/data/pricing";
 import { defaultLocale } from "@/i18n/config";
+import { cancelAndRefund, policyRefund, recordAudit, type Refunder } from "@/lib/booking/cancellation";
 import { bookingConfig } from "@/lib/booking/config";
 import { BookingError } from "@/lib/booking/errors";
 import { computeQuote } from "@/lib/booking/pricing";
 import { capacityFrom, makeReference } from "@/lib/booking/service";
 import { createSqlBookingStore, HOLDING, toBooking, type BookingRow, type SqlDatabase } from "@/lib/booking/sql-store";
-import type { Payment } from "@/lib/booking/store";
 import { daysBetween, isValidDate, monthDates, monthOf, slotTimes, tokyoToday } from "@/lib/booking/time";
 import type { BalanceMethod, Booking, BookingRequest, BookingStatus } from "@/lib/booking/types";
+
+import { buildReport } from "./report";
 
 export type AdminRole = "owner" | "staff";
 export type AdminUser = { email: string; role: AdminRole };
@@ -25,9 +27,21 @@ export class AdminError extends Error {
   }
 }
 
-/** Sends a deposit back to the guest and returns the provider's refund id. */
-export type Refunder = (payment: Payment, amount: number, booking: Booking) => Promise<{ reference: string }>;
+export type { Refunder };
 
+export type PaymentEventRow = {
+  provider: "stripe" | "paypal";
+  eventId: string;
+  type: string;
+  bookingId: string | null;
+  bookingReference: string | null;
+  receivedAt: string;
+  outcome: string;
+  needsAction: boolean;
+  detail: Record<string, unknown>;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+};
 export type AuditEntry = { at: string; actor: string; action: string; detail: Record<string, unknown> };
 export type SlotLoad = { time: string; capacity: number; held: number };
 export type DaySummary = { date: string; bookings: number; guests: number; capacity: number; closed: boolean };
@@ -36,7 +50,6 @@ export type RefundChoice = "policy" | "full" | "none";
 export type NewBooking = BookingRequest & { deposit: { amount: number; method: BalanceMethod } | null };
 
 const METHODS: BalanceMethod[] = ["cash", "card", "other"];
-const REFUND_DAYS = 3;
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
   pending: "đang chờ cọc",
@@ -46,6 +59,8 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
   no_show: "khách không đến",
   cancelled: "đã huỷ",
 };
+
+const MAX_RANGE_DAYS = 366;
 
 const isConfigClosed = (date: string) => (bookingConfig.closedDates as readonly string[]).includes(date.slice(5));
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -73,10 +88,7 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
   };
 
   const log = (user: AdminUser, action: string, bookingId: string | null, detail: Record<string, unknown>, now: Date) =>
-    db
-      .prepare("INSERT INTO audit_log (at, actor, action, booking_id, detail) VALUES (?, ?, ?, ?, ?)")
-      .bind(now.toISOString(), user.email, action, bookingId, JSON.stringify(detail))
-      .run();
+    recordAudit(db, user.email, action, bookingId, detail, now);
 
   const capacityOf = async (date: string) => {
     const capacity = capacityFrom(await store.capacity(date, date));
@@ -111,6 +123,19 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
     }
     await log(user, action, id, detail, now);
     return requireBooking(id);
+  };
+
+  /** Bookings visiting from `from` to `to` that were paid or made by the shop (no unpaid holds). */
+  const between = async (user: AdminUser, from: string, to: string) => {
+    requireOwner(user);
+    if (!isValidDate(from) || !isValidDate(to) || from > to || daysBetween(from, to) >= MAX_RANGE_DAYS) {
+      throw new AdminError("invalid_input", "Khoảng ngày không hợp lệ. Hãy chọn từ ngày đến ngày, tối đa một năm.");
+    }
+    const { results } = await db
+      .prepare("SELECT * FROM bookings WHERE date BETWEEN ? AND ? AND status <> 'pending' ORDER BY date, time, created_at")
+      .bind(from, to)
+      .all<BookingRow>();
+    return results.map(toBooking);
   };
 
   return {
@@ -280,37 +305,17 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
       if (booking.status === "cancelled" || booking.status === "completed") {
         throw new AdminError("invalid_state", `Không thể huỷ khi lịch hẹn đang ở trạng thái "${STATUS_LABEL[booking.status]}".`);
       }
-      const deposit = booking.payment?.amount ?? 0;
       const amount =
-        choice.refund === "none"
-          ? 0
-          : choice.refund === "full" || daysBetween(tokyoToday(now), booking.date) >= REFUND_DAYS
-            ? deposit
-            : 0;
+        choice.refund === "none" ? 0 : choice.refund === "full" ? (booking.payment?.amount ?? 0) : policyRefund(booking, now);
       const reason = choice.reason.trim().slice(0, 500);
 
-      const { meta } = await db
-        .prepare(
-          `UPDATE bookings SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, refund_amount = ?
-           WHERE id = ? AND status = ?`,
-        )
-        .bind(now.toISOString(), reason, amount, id, booking.status)
-        .run();
-      if (meta.changes !== 1) throw new AdminError("invalid_state", "Lịch hẹn vừa được người khác thay đổi. Hãy tải lại trang.");
-      await log(user, "cancel", id, { reason, refund: amount }, now);
-
-      if (amount > 0 && booking.payment) {
-        try {
-          const { reference } = await deps.refund(booking.payment, amount, booking);
-          await db.prepare("UPDATE bookings SET refund_reference = ? WHERE id = ?").bind(reference, id).run();
-          await log(user, "refund", id, { amount, reference }, now);
-        } catch (error) {
-          await log(user, "refund_failed", id, { amount, error: String(error).slice(0, 300) }, now);
-          throw new AdminError(
-            "refund_failed",
-            "Đã huỷ lịch hẹn nhưng chưa hoàn được tiền cọc. Hãy hoàn tiền thủ công trong Stripe hoặc PayPal.",
-          );
-        }
+      const result = await cancelAndRefund(db, booking, { actor: user.email, reason, amount, refund: deps.refund }, now);
+      if (result === "conflict") throw new AdminError("invalid_state", "Lịch hẹn vừa được người khác thay đổi. Hãy tải lại trang.");
+      if (result === "refund_failed") {
+        throw new AdminError(
+          "refund_failed",
+          "Đã huỷ lịch hẹn nhưng chưa hoàn được tiền cọc. Hãy hoàn tiền thủ công trong Stripe hoặc PayPal.",
+        );
       }
       return requireBooking(id);
     },
@@ -381,6 +386,81 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
         }
       }
       throw new Error("Could not find a free booking reference.");
+    },
+
+    /** Money, no-shows and who the guests are, for visits in a date range. Owner only. */
+    async report(user: AdminUser, from: string, to: string, now: Date) {
+      return buildReport(await between(user, from, to), { from, to }, now);
+    },
+
+    /** The bookings behind a report, for the CSV export. Owner only. */
+    bookingsBetween(user: AdminUser, from: string, to: string) {
+      return between(user, from, to);
+    },
+
+    /** How many webhook events still need someone at the shop. */
+    async openPaymentAlerts() {
+      const row = await db
+        .prepare("SELECT COUNT(*) AS open FROM payment_events WHERE needs_action = 1 AND resolved_at IS NULL")
+        .bind()
+        .first<{ open: number }>();
+      return Number(row?.open ?? 0);
+    },
+
+    /** The latest webhook events that mattered to a booking, those still needing action first. Owner only. */
+    async paymentEvents(user: AdminUser, limit = 100): Promise<PaymentEventRow[]> {
+      requireOwner(user);
+      const { results } = await db
+        .prepare(
+          `SELECT e.*, b.reference AS booking_reference FROM payment_events e LEFT JOIN bookings b ON b.id = e.booking_id
+           WHERE e.outcome <> 'ignored'
+           ORDER BY (e.needs_action = 1 AND e.resolved_at IS NULL) DESC, e.received_at DESC LIMIT ?`,
+        )
+        .bind(limit)
+        .all<{
+          provider: "stripe" | "paypal";
+          event_id: string;
+          type: string;
+          booking_id: string | null;
+          booking_reference: string | null;
+          received_at: string;
+          outcome: string;
+          needs_action: number;
+          detail: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+        }>();
+      return results.map((r) => ({
+        provider: r.provider,
+        eventId: r.event_id,
+        type: r.type,
+        bookingId: r.booking_id,
+        bookingReference: r.booking_reference,
+        receivedAt: r.received_at,
+        outcome: r.outcome,
+        needsAction: Number(r.needs_action) === 1,
+        detail: JSON.parse(r.detail) as Record<string, unknown>,
+        resolvedAt: r.resolved_at,
+        resolvedBy: r.resolved_by,
+      }));
+    },
+
+    /** Marks a flagged payment as dealt with (refunded, rebooked, dispute answered). Owner only. */
+    async resolvePaymentEvent(user: AdminUser, provider: string, eventId: string, now: Date) {
+      requireOwner(user);
+      const event = await db
+        .prepare("SELECT booking_id FROM payment_events WHERE provider = ? AND event_id = ?")
+        .bind(provider, eventId)
+        .first<{ booking_id: string | null }>();
+      const { meta } = await db
+        .prepare(
+          `UPDATE payment_events SET resolved_at = ?, resolved_by = ?
+           WHERE provider = ? AND event_id = ? AND needs_action = 1 AND resolved_at IS NULL`,
+        )
+        .bind(now.toISOString(), user.email, provider, eventId)
+        .run();
+      if (meta.changes !== 1) throw new AdminError("invalid_state", "Sự kiện này không cần xử lý hoặc đã được đánh dấu xong.");
+      await log(user, "payment_resolved", event?.booking_id ?? null, { provider, eventId }, now);
     },
 
     /** Upcoming capacity rules and the default capacity. */

@@ -14,6 +14,7 @@ const en = {
     bookTitle: "Book your visit — Sunny Kimono Rental",
     bookDescription: "Choose your kimono plan, pick a time and pay a deposit to confirm your visit.",
     confirmationTitle: "Booking confirmed — Sunny Kimono Rental",
+    manageTitle: "Your booking — Sunny Kimono Rental",
   },
 
   common: {
@@ -292,8 +293,20 @@ const en = {
     depositPaid: "Deposit paid",
     address: "Address",
     map: "Map",
-    policy: "You can cancel or change your booking for free up to 3 days before your visit. Just reply to this email.",
+    policy:
+      "You can change or cancel for free up to 3 days before your visit with the button above, or by replying to this email.",
     closing: "See you in Asakusa,",
+    manageButton: "Change or cancel your booking",
+    rescheduledSubject: "Your kimono booking {reference} is now on {date} at {time}",
+    rescheduledIntro: "Your booking has been moved. Here are the new details.",
+    cancelledSubject: "Your kimono booking {reference} is cancelled",
+    cancelledIntro: "Your booking has been cancelled as you asked.",
+    refundSent:
+      "We are refunding your deposit of {amount}. Depending on your bank, it can take up to 10 days to appear.",
+    refundManual: "We will return your deposit of {amount} ourselves and contact you about how.",
+    refundLater: "We will refund your deposit of {amount} within a few days.",
+    noRefund: "As the booking was cancelled less than 3 days before the visit, the deposit is not refunded.",
+    cancelledClosing: "We hope to welcome you another time,",
   },
 
   booking: {
@@ -454,6 +467,36 @@ const en = {
       backToSite: "Back to the website",
       calendarTitle: "Kimono rental at Sunny ({reference})",
       calendarDescription: "Booking {reference}. Balance to pay in store: {balance}.",
+      manageHint: "We have emailed you a confirmation with a link to change or cancel your booking.",
+    },
+
+    manage: {
+      loading: "Loading your booking…",
+      missingToken: "This link is incomplete. Please open it again from your email.",
+      eyebrow: "Your booking",
+      heading: "Change or cancel",
+      lead: "You can change the time or cancel for free until {date}. After that, the deposit is not refunded.",
+      leadClosed:
+        "Your visit is less than 3 days away. You can still cancel here, but the deposit is not refunded. To change the time, please contact us.",
+      noLongerOnline: "This booking can no longer be changed online. Please contact us if you need help.",
+      cancelledNotice: "This booking is cancelled.",
+      refundedNotice: "Deposit refunded: {amount}",
+      changeTitle: "Change date or time",
+      changeIntro: "Pick a new day and time. Your plans and deposit stay the same.",
+      changeButton: "Change date or time",
+      confirmChange: "Move my booking to {date}, {time}",
+      changing: "Moving your booking…",
+      changed: "Done. Your booking is now on {date} at {time}. We have emailed you the new details.",
+      cancelTitle: "Cancel booking",
+      cancelButton: "Cancel my booking",
+      cancelRefund: "Your deposit of {amount} will be refunded to the card or PayPal account you paid with.",
+      cancelNoRefund: "Your visit is less than 3 days away, so the deposit is not refunded.",
+      cancelConfirm: "Yes, cancel my booking",
+      keepBooking: "Keep my booking",
+      cancelling: "Cancelling…",
+      cancelled: "Your booking is cancelled. We have emailed you a confirmation.",
+      contactTitle: "Need help?",
+      contactBody: "Email or call us and we will sort it out with you.",
     },
 
     errors: {
@@ -476,6 +519,10 @@ const en = {
       payment_failed: "The payment did not go through. Please try again.",
       payment_not_configured: "This payment method is not available yet. Please choose another one.",
       payment_declined: "The payment was declined (demo). Try again or use another method.",
+      same_time: "Your booking is already at this time. Please choose another one.",
+      change_closed: "This booking can no longer be changed online. Please contact us.",
+      cancel_closed: "This booking can no longer be cancelled online. Please contact us.",
+      link_invalid: "This link is not valid. Please open it again from your latest email.",
     },
   },
 };

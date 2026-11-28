@@ -110,6 +110,9 @@ function Confirmed({ booking }: { booking: PublicBooking }) {
         <p data-confirm-fade className="mt-5 max-w-lg text-ink-soft">
           {text.lead}
         </p>
+        <p data-confirm-fade className="mt-2 max-w-lg text-sm text-ink-soft">
+          {text.manageHint}
+        </p>
       </div>
 
       <div data-confirm-fade className="mt-12 overflow-hidden rounded-[1.75rem] border border-line bg-white/60">

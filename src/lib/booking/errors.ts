@@ -14,7 +14,11 @@ export type BookingErrorCode =
   | "slot_taken"
   | "payment_failed"
   | "payment_not_configured"
-  | "payment_declined";
+  | "payment_declined"
+  | "same_time"
+  | "change_closed"
+  | "cancel_closed"
+  | "link_invalid";
 
 const statusByCode: Record<BookingErrorCode, number> = {
   invalid_request: 400,
@@ -33,6 +37,10 @@ const statusByCode: Record<BookingErrorCode, number> = {
   payment_failed: 402,
   payment_not_configured: 503,
   payment_declined: 402,
+  same_time: 400,
+  change_closed: 409,
+  cancel_closed: 409,
+  link_invalid: 404,
 };
 
 export class BookingError extends Error {

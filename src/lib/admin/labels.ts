@@ -27,3 +27,21 @@ export const providerLabel: Record<PaymentProvider, string> = {
   demo: "Demo",
   manual: "Thu tại tiệm",
 };
+
+/** What a Stripe or PayPal webhook event did. */
+export const paymentOutcomeLabel: Record<string, string> = {
+  confirmed: "Xác nhận lịch hẹn mà trình duyệt của khách chưa báo về",
+  already_confirmed: "Lịch hẹn đã được xác nhận trước đó",
+  unknown_booking: "Không thuộc lịch hẹn nào của web",
+  slot_taken: "Khách đã trả cọc nhưng khung giờ đã hết chỗ",
+  paid_twice: "Khách trả cọc 2 lần cho một lịch hẹn",
+  paid_after_cancel: "Khách trả cọc cho lịch hẹn đã huỷ",
+  amount_mismatch: "Số tiền cọc không khớp",
+  refund_recorded: "Cổng thanh toán báo đã hoàn tiền",
+  disputed: "Khách khiếu nại thanh toán (chargeback)",
+  ignored: "Không cần làm gì",
+};
+
+/** Who did something to a booking, as shown in its log. Admins appear by email. */
+export const actorLabel = (actor: string) =>
+  ({ guest: "khách (qua link email)", stripe: "Stripe", paypal: "PayPal" })[actor] ?? actor;

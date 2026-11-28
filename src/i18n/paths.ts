@@ -1,7 +1,7 @@
 import { isLocale, type Locale } from "./config";
 
 /** Page paths that exist in every language. Visiting them without a prefix redirects to one. */
-export const PAGE_PATHS = ["/", "/book", "/book/confirmation"] as const;
+export const PAGE_PATHS = ["/", "/book", "/book/confirmation", "/book/manage"] as const;
 
 /** "/book?plan=kids" → "/ja/book?plan=kids". */
 export function localePath(locale: Locale, path: string) {

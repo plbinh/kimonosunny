@@ -37,3 +37,8 @@ export const availabilityQuerySchema = z.union([
     guests: z.coerce.number().int().min(1).max(bookingConfig.maxGuests),
   }),
 ]);
+
+/** The secret from a guest's change-or-cancel link. The manage service checks its form, so a bad link reads "link_invalid". */
+export const manageTokenSchema = z.object({ token: z.string().max(200) });
+
+export const manageRescheduleSchema = manageTokenSchema.extend({ date, time: z.string().regex(/^\d{2}:\d{2}$/) });

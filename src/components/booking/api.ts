@@ -1,3 +1,4 @@
+import type { GuestRefund, ManageView } from "@/lib/booking/manage";
 import type { BookingRequest, DayAvailability, DayStatus, PublicBooking } from "@/lib/booking/types";
 
 export class ApiError extends Error {
@@ -52,4 +53,8 @@ export const bookingApi = {
     request<{ orderId: string; holdExpiresAt: string }>("/api/payments/paypal/order", { bookingId }),
   paypalCapture: (bookingId: string, orderId: string) =>
     request<PublicBooking>("/api/payments/paypal/capture", { bookingId, orderId }),
+  manage: (token: string) => request<ManageView>("/api/manage", { token }),
+  manageCancel: (token: string) => request<{ view: ManageView; refund: GuestRefund }>("/api/manage/cancel", { token }),
+  manageReschedule: (token: string, date: string, time: string) =>
+    request<{ view: ManageView }>("/api/manage/reschedule", { token, date, time }),
 };

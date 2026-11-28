@@ -120,6 +120,23 @@ describe.each([
     expect(await store.confirmIfFits(late.id, paid(), 8, at(18))).toBe(false);
     expect((await store.get(late.id))?.status).toBe("pending");
   });
+
+  it("moves a confirmed booking only into a slot that still fits it", async () => {
+    const store = makeStore();
+    const moving = booking();
+    await store.insertIfFits(moving, 8, t0);
+    await store.confirmIfFits(moving.id, paid(), 8, at(3));
+    await store.insertIfFits(booking({ time: "14:00", guests: 5 }), 8, t0);
+
+    expect(await store.moveIfFits(moving.id, "2026-12-02", "14:00", 6, at(5))).toBe(false);
+    expect(await store.moveIfFits(moving.id, "2026-12-02", "14:00", 7, at(5))).toBe(true);
+    expect(await store.get(moving.id)).toMatchObject({ date: "2026-12-02", time: "14:00", status: "confirmed" });
+    expect((await store.heldGuests("2026-12-02", "2026-12-02", at(5))).get("2026-12-02 13:00")).toBeUndefined();
+
+    const pending = booking({ time: "15:00" });
+    await store.insertIfFits(pending, 8, t0);
+    expect(await store.moveIfFits(pending.id, "2026-12-03", "10:00", 8, at(5))).toBe(false);
+  });
 });
 
 describe("SQL booking store capacity", () => {

@@ -7,7 +7,7 @@ import { BookingError } from "./errors";
 import { computeQuote } from "./pricing";
 import { isHolding, slotKey, type BookingStore, type CapacityRules } from "./store";
 import { isValidDate, monthDates, monthOf } from "./time";
-import type { Booking, BookingRequest, PaymentRecord, PublicBooking } from "./types";
+import type { Booking, BookingRequest, PaymentRecord, PublicBooking, QuoteLine } from "./types";
 
 const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -26,6 +26,16 @@ export function capacityFrom({ defaultCapacity, rules }: CapacityRules): SlotCap
 
 const noBaseline: BookedGuests = () => 0;
 
+/** Yukata and other seasonal plans can only be booked in their months. */
+function checkSeason(lines: QuoteLine[], date: string) {
+  for (const line of lines) {
+    const months = line.kind === "plan" ? findPlan(line.id)?.seasonalMonths : undefined;
+    if (months && !months.includes(monthOf(date))) {
+      throw new BookingError("out_of_season", `${line.name} is only available from June to September.`);
+    }
+  }
+}
+
 /**
  * `baseline` adds guests booked elsewhere to every slot. The demo uses made-up numbers so the calendar
  * looks busy (see DEMO_BUSY_SLOTS); real use leaves it at zero.
@@ -43,6 +53,19 @@ export function createBookingService(store: BookingStore, options: { baseline?: 
   };
 
   const limitFor = async (date: string, time: string, now: Date) => (await slotsBetween(date, date, now)).limit(date, time);
+
+  /** The slots of a date, after checking that `time` is a slot guests can book now with room for `guests`. */
+  const openSlot = async (date: string, time: string, guests: number, now: Date) => {
+    const slots = await slotsBetween(date, date, now);
+    const slot = getDayAvailability({ date, guests, now, ...slots }).slots.find((s) => s.time === time);
+    if (!slot || slot.reason === "past" || slot.reason === "closed") {
+      throw new BookingError("slot_unavailable", "This time is not available. Please choose another one.");
+    }
+    if (!slot.available) {
+      throw new BookingError("slot_full", "This time has just filled up. Please choose another one.");
+    }
+    return slots;
+  };
 
   const require = async (id: string) => {
     const booking = await store.get(id);
@@ -68,22 +91,8 @@ export function createBookingService(store: BookingStore, options: { baseline?: 
         throw new BookingError("slot_unavailable", "This date is not available.");
       }
 
-      for (const line of quote.lines) {
-        const months = line.kind === "plan" ? findPlan(line.id)?.seasonalMonths : undefined;
-        if (months && !months.includes(monthOf(request.date))) {
-          throw new BookingError("out_of_season", `${line.name} is only available from June to September.`);
-        }
-      }
-
-      const slots = await slotsBetween(request.date, request.date, now);
-      const day = getDayAvailability({ date: request.date, guests: quote.guests, now, ...slots });
-      const slot = day.slots.find((s) => s.time === request.time);
-      if (!slot || slot.reason === "past" || slot.reason === "closed") {
-        throw new BookingError("slot_unavailable", "This time is not available. Please choose another one.");
-      }
-      if (!slot.available) {
-        throw new BookingError("slot_full", "This time has just filled up. Please choose another one.");
-      }
+      checkSeason(quote.lines, request.date);
+      const slots = await openSlot(request.date, request.time, quote.guests, now);
 
       // References are short, so on the rare clash with an existing one, draw another.
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -158,6 +167,27 @@ export function createBookingService(store: BookingStore, options: { baseline?: 
         "slot_taken",
         "Your payment went through, but the time was taken while the hold had expired. We will contact you to rebook or refund.",
       );
+    },
+
+    /** Moves a confirmed booking to another time, under the same rules as a new booking. */
+    async reschedule(id: string, to: { date: string; time: string }, now: Date): Promise<Booking> {
+      const booking = await require(id);
+      if (booking.status !== "confirmed") {
+        throw new BookingError("change_closed", "This booking can no longer be changed online.");
+      }
+      if (booking.date === to.date && booking.time === to.time) {
+        throw new BookingError("same_time", "Your booking is already at this time.");
+      }
+      if (!isValidDate(to.date)) throw new BookingError("slot_unavailable", "This date is not available.");
+      checkSeason(booking.quote.lines, to.date);
+      const slots = await openSlot(to.date, to.time, booking.guests, now);
+      if (await store.moveIfFits(id, to.date, to.time, slots.limit(to.date, to.time), now)) {
+        return require(id);
+      }
+      if ((await require(id)).status !== "confirmed") {
+        throw new BookingError("change_closed", "This booking can no longer be changed online.");
+      }
+      throw new BookingError("slot_full", "This time has just filled up. Please choose another one.");
     },
 
     getBooking(id: string) {

@@ -13,7 +13,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 /** The day at the shop: each slot's load and its bookings, plus search across all bookings. */
 export default async function TodayPage({ searchParams }: Props) {
-  if (!(await currentAdmin())) return <NoAccess />;
+  const user = await currentAdmin();
+  if (!user) return <NoAccess />;
   const params = await searchParams;
   const now = new Date();
   const today = tokyoToday(now);
@@ -27,7 +28,11 @@ export default async function TodayPage({ searchParams }: Props) {
     return <Problem>{(error as Error).message}</Problem>;
   }
 
-  const [day, found] = await Promise.all([admin.day(date, now), query ? admin.search(query) : Promise.resolve(null)]);
+  const [day, found, alerts] = await Promise.all([
+    admin.day(date, now),
+    query ? admin.search(query) : Promise.resolve(null),
+    user.role === "owner" ? admin.openPaymentAlerts() : Promise.resolve(0),
+  ]);
   const active = day.bookings.filter((b) => b.status !== "cancelled");
   const cancelled = day.bookings.filter((b) => b.status === "cancelled");
   const stats = [
@@ -44,6 +49,15 @@ export default async function TodayPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
+      {alerts > 0 && (
+        <Link
+          href="/admin/payments"
+          className="block rounded-2xl border border-vermilion/40 bg-vermilion/10 px-4 py-3 text-sm font-medium text-vermilion hover:border-vermilion"
+        >
+          Có {alerts} khoản thanh toán cần xử lý →
+        </Link>
+      )}
+
       <form action="/admin" className="flex gap-2">
         <input
           name="q"

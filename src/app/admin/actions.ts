@@ -157,3 +157,10 @@ export async function createBookingAction(_: ActionState, form: FormData): Promi
   }
   redirect(`/admin/bookings/${id}`);
 }
+
+export async function resolvePaymentAction(_: ActionState, form: FormData) {
+  return run(async () => {
+    await adminService().resolvePaymentEvent(await requireAdmin(), text(form, "provider"), text(form, "eventId"), new Date());
+    return "Đã đánh dấu là đã xử lý.";
+  });
+}

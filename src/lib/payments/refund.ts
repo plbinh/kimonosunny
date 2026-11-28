@@ -1,4 +1,4 @@
-import type { Refunder } from "@/lib/admin/service";
+import type { Refunder } from "@/lib/booking/cancellation";
 
 import { refundCapture } from "./paypal";
 import { refundCardPayment } from "./stripe";

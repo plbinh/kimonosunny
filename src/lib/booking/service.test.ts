@@ -179,6 +179,55 @@ describe.each(backends)("booking service, %s", (_name, makeBackend) => {
     });
   });
 
+  describe("reschedule", () => {
+    const confirmed = async (overrides: Partial<BookingRequest> = {}, now = nineAmTokyo) => {
+      const booking = await service.createBooking(request(overrides), now);
+      const deposit = booking.quote.deposit;
+      return service.confirmBooking(booking.id, { provider: "stripe", reference: `pi_${booking.id}`, amount: deposit, currency: "JPY" }, now);
+    };
+
+    it("moves a paid booking to a time with room and frees its old places", async () => {
+      const booking = await confirmed();
+      const moved = await service.reschedule(booking.id, { date: "2026-12-03", time: "10:00" }, minutesLater(10));
+      expect(moved).toMatchObject({ id: booking.id, date: "2026-12-03", time: "10:00", status: "confirmed" });
+      expect(await service.getBooking(booking.id)).toMatchObject({ date: "2026-12-03", time: "10:00" });
+      const day = await service.dayAvailability("2026-12-02", 1, minutesLater(10));
+      expect(day.slots.find((s) => s.time === "13:00")?.remaining).toBe(8);
+    });
+
+    it("follows the rules of a new booking", async () => {
+      const booking = await confirmed();
+      await service.createBooking(request({ ...lace(6), date: "2026-12-03", time: "10:00" }), nineAmTokyo);
+      await service.createBooking(request({ ...lace(1), date: "2026-12-03", time: "10:00" }), nineAmTokyo);
+      const move = (date: string, time: string) => service.reschedule(booking.id, { date, time }, minutesLater(10));
+      await expect(move("2026-12-03", "10:00")).rejects.toMatchObject({ code: "slot_full" });
+      await expect(move("2026-12-01", "10:00")).rejects.toMatchObject({ code: "slot_unavailable" });
+      await expect(move("2026-12-31", "10:00")).rejects.toMatchObject({ code: "slot_unavailable" });
+      await expect(move("2026-12-03", "10:15")).rejects.toMatchObject({ code: "slot_unavailable" });
+      await expect(move("2026-12-02", "13:00")).rejects.toMatchObject({ code: "same_time" });
+    });
+
+    it("keeps yukata in its season", async () => {
+      const summer = new Date("2027-08-01T00:00:00Z");
+      const booking = await confirmed({ items: [{ planId: "yukata", quantity: 1 }], date: "2027-09-20" }, summer);
+      await expect(service.reschedule(booking.id, { date: "2027-09-30", time: "10:00" }, summer)).resolves.toMatchObject({
+        date: "2027-09-30",
+      });
+      await expect(service.reschedule(booking.id, { date: "2027-09-29", time: "10:00" }, summer)).resolves.toBeTruthy();
+      const october = new Date("2027-09-15T00:00:00Z");
+      await expect(service.reschedule(booking.id, { date: "2027-10-02", time: "10:00" }, october)).rejects.toMatchObject({
+        code: "out_of_season",
+      });
+    });
+
+    it("only moves confirmed bookings", async () => {
+      const pending = await service.createBooking(request(), nineAmTokyo);
+      await expect(service.reschedule(pending.id, { date: "2026-12-03", time: "10:00" }, minutesLater(5))).rejects.toMatchObject({
+        code: "change_closed",
+      });
+    });
+  });
+
   describe("confirmBooking", () => {
     const payment = (amount: number, reference = "pi_123") => ({
       provider: "stripe" as const,

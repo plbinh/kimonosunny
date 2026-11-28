@@ -196,6 +196,19 @@ export function createSqlBookingStore(db: SqlDatabase): BookingStore {
       return meta.changes === 1;
     },
 
+    async moveIfFits(id, date, time, limit, now) {
+      const { meta } = await db
+        .prepare(
+          `UPDATE bookings SET date = ?, time = ?, reminder_sent_at = NULL
+           WHERE id = ? AND status = 'confirmed'
+             AND guests + (SELECT COALESCE(SUM(o.guests), 0) FROM bookings o
+               WHERE o.date = ? AND o.time = ? AND o.id <> bookings.id AND ${HOLDING("o.")}) <= ?`,
+        )
+        .bind(date, time, id, date, time, now.toISOString(), limit)
+        .run();
+      return meta.changes === 1;
+    },
+
     async capacity(from, to) {
       const [setting, rules] = await Promise.all([
         db.prepare("SELECT value FROM settings WHERE key = 'default_capacity'").bind().first<{ value: string }>(),

@@ -39,6 +39,15 @@ Không có key thì Stripe và PayPal chạy chế độ demo, không trừ ti�
 - Trên máy: chép `.env.example` thành `.env.local` (cho `npm run dev`) hoặc `.dev.vars` (cho `npm run preview`) rồi điền key.
 - Trên Cloudflare: `npx wrangler secret put STRIPE_SECRET_KEY` (tương tự cho `STRIPE_PUBLISHABLE_KEY`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`); `PAYPAL_ENVIRONMENT` đặt ở `vars` trong `wrangler.jsonc`.
 
+### Webhook
+
+Webhook để Stripe và PayPal báo thẳng về server khi khách trả cọc, khi có hoàn tiền hay khiếu nại. Nhờ vậy lịch hẹn vẫn được xác nhận khi khách trả xong nhưng đóng trình duyệt trước khi quay lại trang. Những khoản cần người xử lý (trả cọc 2 lần, trả cọc khi khung giờ đã hết chỗ hoặc lịch đã huỷ, số tiền không khớp, khiếu nại) hiện ở trang **Thanh toán** của admin và được gửi email tới `SHOP_EMAIL`.
+
+- **Stripe** (Dashboard → Developers → Webhooks → Add endpoint): địa chỉ `https://kimonosunny.phlybi.io.vn/api/payments/stripe/webhook`, sự kiện `payment_intent.succeeded`, `charge.refunded`, `charge.dispute.created`. Chép *Signing secret* (`whsec_…`) rồi `npx wrangler secret put STRIPE_WEBHOOK_SECRET`.
+- **PayPal** (developer.paypal.com → app của bạn → Webhooks → Add webhook): địa chỉ `https://kimonosunny.phlybi.io.vn/api/payments/paypal/webhook`, sự kiện `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.REFUNDED`, `PAYMENT.CAPTURE.REVERSED`, `CUSTOMER.DISPUTE.CREATED`. Chép *Webhook ID* rồi `npx wrangler secret put PAYPAL_WEBHOOK_ID`.
+
+Chưa khai báo secret thì hai địa chỉ trên trả lỗi 503 và web vẫn xác nhận lịch hẹn qua trình duyệt của khách như trước.
+
 ## Cơ sở dữ liệu
 
 Đặt chỗ lưu trong Cloudflare D1 (database `kimonosunny`, binding `DB` trong `wrangler.jsonc`), dùng chung cho mọi bản Worker. Bảng nằm trong `migrations/`:
@@ -54,7 +63,16 @@ Xem dữ liệu: `npx wrangler d1 execute kimonosunny --remote --command "SELECT
 
 ## Trang quản trị (/admin)
 
-Giao diện tiếng Việt cho tiệm: lịch trong ngày theo khung giờ, tìm lịch hẹn, ghi nhận khách đến / hoàn tất (thu phần còn lại) / không đến, đổi giờ, huỷ và hoàn cọc theo chính sách 3 ngày, ghi chú nội bộ, nhật ký thao tác, lịch tháng, chỉnh sức chứa từng ngày/khung giờ, tạo lịch hẹn cho khách gọi điện hoặc đến thẳng. Huỷ/hoàn cọc và chỉnh sức chứa chỉ dành cho chủ tiệm.
+Giao diện tiếng Việt cho tiệm: lịch trong ngày theo khung giờ, tìm lịch hẹn, ghi nhận khách đến / hoàn tất (thu phần còn lại) / không đến, đổi giờ, huỷ và hoàn cọc theo chính sách 3 ngày, ghi chú nội bộ, nhật ký thao tác, lịch tháng, chỉnh sức chứa từng ngày/khung giờ, tạo lịch hẹn cho khách gọi điện hoặc đến thẳng. Chỉ chủ tiệm mới được huỷ/hoàn cọc, chỉnh sức chứa, xem **Báo cáo** (tiền cọc, đã thu, còn phải thu, tỉ lệ không đến, theo gói, ngôn ngữ, quốc gia; tải CSV) và trang **Thanh toán** (thông báo từ webhook).
+
+### Khách tự đổi hoặc huỷ lịch
+
+Email xác nhận, nhắc lịch và đổi lịch có nút mở trang `/<ngôn ngữ>/book/manage?token=…`. Mỗi email có một link bí mật riêng; database chỉ lưu mã băm của link. Theo đúng chính sách trên web:
+
+- Từ 3 ngày trước ngày đến trở lên: khách tự đổi sang khung giờ còn chỗ, hoặc tự huỷ và được hoàn toàn bộ cọc qua Stripe/PayPal. Cọc thu tại tiệm thì tiệm tự hoàn (trang lịch hẹn ghi "cần hoàn thủ công").
+- Trong vòng 3 ngày: chỉ tự huỷ được, không hoàn cọc; muốn đổi giờ thì liên hệ tiệm.
+
+Mỗi lần khách đổi hoặc huỷ, khách nhận email xác nhận và tiệm nhận email báo (`SHOP_EMAIL`); nhật ký lịch hẹn ghi người làm là "khách".
 
 Trên máy (`npm run dev`, `npm run preview`) mở `http://localhost:3000/admin` (hoặc cổng bạn chạy) là vào thẳng với quyền chủ tiệm khi chưa cấu hình Access. Trên tên miền thật, chưa cấu hình Access thì không ai vào được.
 
@@ -105,6 +123,6 @@ Toàn bộ chữ nằm trong `src/i18n/dictionaries/` (`en.ts` là bản gốc).
 
 ## Giới hạn hiện tại
 
-- Hoàn cọc qua Stripe và PayPal đã viết theo API của hai bên nhưng chưa chạy thử với key thật (hiện chỉ chạy ở chế độ demo).
+- Hoàn cọc và webhook của Stripe và PayPal đã viết theo API của hai bên nhưng chưa chạy thử với key thật (hiện chỉ chạy ở chế độ demo và bằng test).
 - `cacheComponents` của Next.js đang tắt trong `next.config.ts` vì chưa chạy được trên Cloudflare Workers (request bị treo).
 - Ảnh `next/image` được phục vụ nguyên bản, không resize (chưa gắn binding Cloudflare Images).

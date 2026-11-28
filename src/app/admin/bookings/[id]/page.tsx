@@ -4,10 +4,11 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { buttonClass, Card, Field, ghostButtonClass, inputClass, NoAccess, Problem, StatusBadge } from "@/components/admin/ui";
 import { findPhotoshoot, formatYen } from "@/data/pricing";
 import { dayTitle, stamp } from "@/lib/admin/format";
-import { languageLabel, methodLabel, providerLabel } from "@/lib/admin/labels";
+import { actorLabel, languageLabel, methodLabel, providerLabel } from "@/lib/admin/labels";
 import { AdminError } from "@/lib/admin/service";
 import { adminService, currentAdmin } from "@/lib/admin/session";
-import { daysBetween, slotTimes, tokyoToday } from "@/lib/booking/time";
+import { policyRefund as refundByPolicy } from "@/lib/booking/cancellation";
+import { slotTimes, tokyoToday } from "@/lib/booking/time";
 
 import {
   cancelAction,
@@ -32,13 +33,17 @@ const ACTION_LABEL: Record<string, string> = {
   cancel: "Huỷ lịch hẹn",
   refund: "Hoàn tiền cọc",
   refund_failed: "Hoàn tiền cọc thất bại",
+  provider_refund: "Cổng thanh toán báo đã hoàn tiền",
+  dispute: "Khách khiếu nại thanh toán",
+  payment_resolved: "Đánh dấu thanh toán đã xử lý",
 };
 
 function detailText(action: string, detail: Record<string, unknown>) {
   if (action === "reschedule") return `${detail.from} → ${detail.to}`;
   if (action === "complete") return `${formatYen(Number(detail.amount))} · ${methodLabel[detail.method as keyof typeof methodLabel] ?? ""}`;
   if (action === "cancel") return `${detail.reason ? `${detail.reason} · ` : ""}hoàn ${formatYen(Number(detail.refund))}`;
-  if (action === "refund") return `${formatYen(Number(detail.amount))} · ${detail.reference}`;
+  if (action === "refund" || action === "provider_refund") return `${formatYen(Number(detail.amount))} · ${detail.reference}`;
+  if (action === "dispute") return `${formatYen(Number(detail.amount))} · ${detail.reason}`;
   return "";
 }
 
@@ -58,7 +63,7 @@ export default async function BookingPage({ params }: Props) {
   const now = new Date();
   const today = tokyoToday(now);
   const deposit = booking.payment?.amount ?? 0;
-  const policyRefund = daysBetween(today, booking.date) >= 3 ? deposit : 0;
+  const policyRefund = refundByPolicy(booking, now);
   const open = booking.status === "pending" || booking.status === "confirmed";
   const phoneDigits = booking.contact.phone.replace(/\D/g, "");
 
@@ -159,14 +164,16 @@ export default async function BookingPage({ params }: Props) {
                   Mã thanh toán {booking.payment.reference} · {stamp(booking.payment.paidAt)}
                 </p>
               )}
-              <div className="flex justify-between font-semibold">
-                <dt>{booking.balancePaid ? "Đã thu tại tiệm" : "Còn thu tại tiệm"}</dt>
-                <dd className="tabular-nums">
-                  {booking.balancePaid
-                    ? `${formatYen(booking.balancePaid.amount)} · ${methodLabel[booking.balancePaid.method]}`
-                    : formatYen(booking.quote.total - deposit)}
-                </dd>
-              </div>
+              {booking.status !== "cancelled" && (
+                <div className="flex justify-between font-semibold">
+                  <dt>{booking.balancePaid ? "Đã thu tại tiệm" : "Còn thu tại tiệm"}</dt>
+                  <dd className="tabular-nums">
+                    {booking.balancePaid
+                      ? `${formatYen(booking.balancePaid.amount)} · ${methodLabel[booking.balancePaid.method]}`
+                      : formatYen(booking.quote.total - deposit)}
+                  </dd>
+                </div>
+              )}
               {booking.refund && (
                 <div className="flex justify-between text-vermilion">
                   <dt>Hoàn cọc</dt>
@@ -197,7 +204,7 @@ export default async function BookingPage({ params }: Props) {
 
           <Card title="Nhật ký">
             {log.length === 0 ? (
-              <p className="text-sm text-ink-soft">Chưa có thao tác nào trong trang quản trị.</p>
+              <p className="text-sm text-ink-soft">Chưa có thao tác nào.</p>
             ) : (
               <ol className="space-y-2 text-sm">
                 {log.map((entry, i) => (
@@ -205,7 +212,7 @@ export default async function BookingPage({ params }: Props) {
                     <span className="tabular-nums text-ink-soft">{stamp(entry.at)}</span>
                     <span className="font-medium">{ACTION_LABEL[entry.action] ?? entry.action}</span>
                     <span className="text-ink-soft">{detailText(entry.action, entry.detail)}</span>
-                    <span className="text-ink-soft">· {entry.actor}</span>
+                    <span className="text-ink-soft">· {actorLabel(entry.actor)}</span>
                   </li>
                 ))}
               </ol>

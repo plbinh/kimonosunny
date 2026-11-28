@@ -7,16 +7,19 @@ const LINKS = [
   { href: "/admin", label: "Hôm nay" },
   { href: "/admin/calendar", label: "Lịch tháng" },
   { href: "/admin/availability", label: "Sức chứa" },
+  { href: "/admin/reports", label: "Báo cáo", owner: true },
+  { href: "/admin/payments", label: "Thanh toán", owner: true },
   { href: "/admin/bookings/new", label: "+ Tạo lịch hẹn" },
 ];
 
-export function AdminNav() {
+/** Reports and payments are for the owner, so staff do not see those links. */
+export function AdminNav({ owner }: { owner: boolean }) {
   const pathname = usePathname();
   const active = (href: string) =>
     href === "/admin" ? pathname === "/admin" || /^\/admin\/bookings\/(?!new)/.test(pathname) : pathname.startsWith(href);
   return (
     <nav aria-label="Quản trị" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0">
-      {LINKS.map((link) => (
+      {LINKS.filter((link) => owner || !link.owner).map((link) => (
         <Link
           key={link.href}
           href={link.href}

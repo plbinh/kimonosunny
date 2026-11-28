@@ -57,3 +57,11 @@ export async function refundCardPayment(paymentIntentId: string, amount: number,
   );
   return refund.id;
 }
+
+/**
+ * Checks a webhook's Stripe-Signature against the endpoint's signing secret (STRIPE_WEBHOOK_SECRET)
+ * and returns the event. Uses Web Crypto, which Workers provide.
+ */
+export function verifyStripeWebhook(payload: string, signature: string, secret: string) {
+  return Stripe.webhooks.constructEventAsync(payload, signature, secret, undefined, Stripe.createSubtleCryptoProvider());
+}

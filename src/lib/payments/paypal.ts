@@ -114,3 +114,37 @@ export async function refundCapture(captureId: string, amount: number, booking: 
   );
   return refund.id;
 }
+
+const SIGNATURE_HEADERS = ["auth-algo", "cert-url", "transmission-id", "transmission-sig", "transmission-time"] as const;
+
+/**
+ * Asks PayPal whether a webhook really came from it, for the webhook with id PAYPAL_WEBHOOK_ID.
+ * The event goes back exactly as received: PayPal checks the signature against those bytes.
+ */
+export async function verifyPayPalWebhook(headers: Headers, rawBody: string, webhookId: string) {
+  const [authAlgo, certUrl, transmissionId, transmissionSig, transmissionTime] = SIGNATURE_HEADERS.map((name) =>
+    headers.get(`paypal-${name}`),
+  );
+  if (!authAlgo || !certUrl || !transmissionId || !transmissionSig || !transmissionTime) return false;
+  try {
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+  } catch {
+    return false;
+  }
+  const q = JSON.stringify;
+  const body =
+    `{"auth_algo":${q(authAlgo)},"cert_url":${q(certUrl)},"transmission_id":${q(transmissionId)},` +
+    `"transmission_sig":${q(transmissionSig)},"transmission_time":${q(transmissionTime)},` +
+    `"webhook_id":${q(webhookId)},"webhook_event":${rawBody}}`;
+  const { value, base } = await accessToken();
+  const response = await fetch(`${base}/v1/notifications/verify-webhook-signature`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${value}`, "Content-Type": "application/json" },
+    body,
+    cache: "no-store",
+  });
+  if (!response.ok) return false;
+  const data = (await response.json().catch(() => ({}))) as { verification_status?: string };
+  return data.verification_status === "SUCCESS";
+}

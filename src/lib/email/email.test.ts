@@ -2,14 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries/load";
+import { createManageService } from "@/lib/booking/manage";
 import { createBookingService } from "@/lib/booking/service";
 import { createSqlBookingStore, type SqlDatabase } from "@/lib/booking/sql-store";
 import { createTestDatabase } from "@/lib/booking/test-database";
 import type { Booking, BookingRequest } from "@/lib/booking/types";
 
-import { notifyBookingConfirmed, sendDueReminders } from "./notify";
+import { notifyBookingConfirmed, notifyGuestCancelled, notifyGuestRescheduled, notifyPaymentAlert, sendDueReminders } from "./notify";
 import { sendEmail, type EmailMessage } from "./send";
-import { guestEmail, shopEmail } from "./templates";
+import { guestEmail, shopChangeEmail, shopEmail } from "./templates";
 
 const nineAmTokyo = new Date("2026-12-01T00:00:00Z");
 
@@ -42,7 +43,7 @@ const confirmed: Booking = {
 describe("guest emails", () => {
   it.each(locales)("are written in the guest's language (%s), with nothing left to fill in", async (locale) => {
     const dict = await getDictionary(locale);
-    for (const kind of ["confirmed", "reminder"] as const) {
+    for (const kind of ["confirmed", "reminder", "rescheduled"] as const) {
       const message = guestEmail(kind, { ...confirmed, locale }, dict);
       expect(message.to).toBe("mai@example.com");
       expect(message.subject).toContain("SK-ABC234");
@@ -51,6 +52,38 @@ describe("guest emails", () => {
       expect(message.text).toContain("¥18,400");
       expect(message.text).toContain(dict.plans.items.standard.name);
     }
+  });
+
+  it.each(locales)("tell the guest (%s) what happens to the deposit when they cancel", async (locale) => {
+    const dict = await getDictionary(locale);
+    const cancelled = { ...confirmed, locale, status: "cancelled" as const };
+    const messages = (["sent", "manual", "failed", "none"] as const).map((status) =>
+      guestEmail("cancelled", cancelled, dict, { refund: { amount: status === "none" ? 0 : 3600, status } }),
+    );
+    for (const message of messages) {
+      expect(message.subject).toContain("SK-ABC234");
+      for (const part of [message.subject, message.text, message.html]) expect(part).not.toMatch(/\{\w+\}/);
+      expect(message.text).not.toContain(dict.email.manageButton);
+    }
+    expect(new Set(messages.map((m) => m.text)).size).toBe(4);
+    expect(messages[0].text).toContain(dict.email.refundSent.replace("{amount}", "¥3,600"));
+    expect(messages[3].text).toContain(dict.email.noRefund);
+  });
+
+  it("put the new date and time in the subject of a change", async () => {
+    const message = guestEmail("rescheduled", { ...confirmed, locale: "en", date: "2026-12-11", time: "10:30" }, await getDictionary("en"));
+    expect(message.subject).toContain("10:30");
+    expect(message.subject).toMatch(/December 11|11 December/);
+  });
+
+  it("link to the page where the guest can change or cancel", async () => {
+    const dict = await getDictionary("en");
+    const url = "https://kimonosunny.phlybi.io.vn/ja/book/manage?token=abc_DEF-123";
+    const message = guestEmail("confirmed", confirmed, dict, { manageUrl: url });
+    expect(message.text).toContain(url);
+    expect(message.html).toContain(`href="${url}"`);
+    expect(message.html).toContain(dict.email.manageButton);
+    expect(guestEmail("confirmed", confirmed, dict).html).not.toContain("book/manage");
   });
 
   it("escapes what the guest typed in the HTML version", async () => {
@@ -69,6 +102,20 @@ describe("shop email", () => {
     expect(message.text).toContain("Long hair");
     expect(message.text).toContain(`/admin/bookings/${confirmed.id}`);
     expect(message.text).toContain("Tiếng Nhật");
+  });
+});
+
+describe("shop change emails", () => {
+  it("say what the guest changed, in Vietnamese", () => {
+    const moved = shopChangeEmail({ ...confirmed, date: "2026-12-11" }, "shop@example.com", { from: { date: "2026-12-10", time: "13:00" } });
+    expect(moved.subject).toContain("2026-12-10 13:00 → 2026-12-11 13:00");
+    expect(moved.text).toContain(`/admin/bookings/${confirmed.id}`);
+
+    const cancelled = { ...confirmed, status: "cancelled" as const };
+    expect(shopChangeEmail(cancelled, "shop@example.com", { refund: { amount: 3600, status: "sent" } }).text).toContain("¥3,600");
+    expect(shopChangeEmail(cancelled, "shop@example.com", { refund: { amount: 3600, status: "failed" } }).text).toContain("hoàn thủ công");
+    expect(shopChangeEmail(cancelled, "shop@example.com", { refund: { amount: 3600, status: "manual" } }).text).toContain("hoàn thủ công");
+    expect(shopChangeEmail(cancelled, "shop@example.com", { refund: { amount: 0, status: "none" } }).text).toContain("Không hoàn");
   });
 });
 
@@ -145,6 +192,41 @@ describe("booking notifications", () => {
     await notifyBookingConfirmed(booking, { db, send, env: { SHOP_EMAIL: "shop@example.com" } });
     expect(sent.map((m) => m.to)).toEqual(["mai@example.com", "shop@example.com"]);
     expect(sent[0].subject).toContain("확정");
+  });
+
+  it("puts a working change-or-cancel link in the confirmation and the reminder", async () => {
+    const booking = await book();
+    await notifyBookingConfirmed(booking, { db, send, env: {} });
+    await sendDueReminders(db, nineAmTokyo, send);
+    expect(sent).toHaveLength(2);
+    const manage = createManageService(db, { bookings: service(), refund: async () => ({ reference: "re_1" }) });
+    for (const message of sent) {
+      const token = message.text.match(/https:\/\/kimonosunny\.phlybi\.io\.vn\/ko\/book\/manage\?token=([\w-]+)/)?.[1];
+      expect(token, message.subject).toBeTruthy();
+      expect((await manage.view(token!, nineAmTokyo)).booking.id).toBe(booking.id);
+    }
+  });
+
+  it("confirms a change or cancellation to the guest, with a fresh link, and tells the shop", async () => {
+    const booking = await book({ date: "2026-12-10" });
+    const env = { SHOP_EMAIL: "shop@example.com" };
+    await notifyGuestRescheduled({ ...booking, date: "2026-12-11" }, { date: "2026-12-10", time: "13:00" }, { db, send, env });
+    expect(sent.map((m) => m.to)).toEqual(["mai@example.com", "shop@example.com"]);
+    expect(sent[0].text).toMatch(/book\/manage\?token=/);
+
+    sent = [];
+    await notifyGuestCancelled({ ...booking, status: "cancelled" }, { amount: 3600, status: "sent" }, { db, send, env });
+    expect(sent.map((m) => m.to)).toEqual(["mai@example.com", "shop@example.com"]);
+    expect(sent[0].text).not.toMatch(/book\/manage/);
+  });
+
+  it("alerts the shop about a payment that needs a person, when the shop has an address", async () => {
+    await notifyPaymentAlert({ title: "Khách trả cọc 2 lần", rows: [["Mã", "SK-1"]] }, { send, env: {} });
+    expect(sent).toHaveLength(0);
+    await notifyPaymentAlert({ title: "Khách trả cọc 2 lần", rows: [["Mã", "SK-1"]] }, { send, env: { SHOP_EMAIL: "shop@example.com" } });
+    expect(sent[0]).toMatchObject({ to: "shop@example.com" });
+    expect(sent[0].subject).toContain("Khách trả cọc 2 lần");
+    expect(sent[0].text).toContain("/admin/payments");
   });
 
   it("reminds guests coming tomorrow, once", async () => {

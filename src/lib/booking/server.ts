@@ -1,9 +1,13 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { after } from "next/server";
 
-import { notifyBookingConfirmed } from "@/lib/email/notify";
+import { notifyBookingConfirmed, notifyPaymentAlert } from "@/lib/email/notify";
+import { refundDeposit } from "@/lib/payments/refund";
+import type { PaymentAlert } from "@/lib/payments/webhooks";
 
 import { mockBookedGuests } from "./availability";
+import { BookingError } from "./errors";
+import { createManageService } from "./manage";
 import { createBookingService, type BookingService } from "./service";
 import { createSqlBookingStore, type SqlDatabase } from "./sql-store";
 import { createBookingStore, type BookingStore } from "./store";
@@ -47,4 +51,22 @@ export function announceConfirmed(booking: Booking) {
   after(() =>
     notifyBookingConfirmed(booking, { db: boundDatabase() }).catch((error) => console.error("Booking emails failed", error)),
   );
+}
+
+/** What a guest can do from their emailed link. The links live in D1, so this needs the database. */
+export function manageService() {
+  const db = boundDatabase();
+  if (!db) throw new BookingError("link_invalid", "This link is not valid.");
+  return { db, manage: createManageService(db, { bookings: bookingService(), refund: refundDeposit }) };
+}
+
+/** For the Stripe and PayPal webhooks: the booking service, emails for confirmations, and alerts to the shop. */
+export function paymentWebhookDeps() {
+  return {
+    bookings: bookingService(),
+    onConfirmed: announceConfirmed,
+    alert: async (alert: PaymentAlert) => {
+      after(() => notifyPaymentAlert(alert).catch((error) => console.error("Payment alert email failed", error)));
+    },
+  };
 }

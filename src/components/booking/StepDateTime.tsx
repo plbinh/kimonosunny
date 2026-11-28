@@ -20,6 +20,9 @@ type Props = {
   allowedMonths: readonly number[] | null;
   onDate: (date: string) => void;
   onTime: (time: string) => void;
+  /** Replace the booking step's heading, for example when a guest changes an existing booking. */
+  title?: string;
+  intro?: string;
 };
 
 type Loaded<T> = { key: string; data?: T; error?: string };
@@ -42,7 +45,7 @@ function useAvailability<T>(key: string | null, load: () => Promise<T>) {
   return { data: current?.data, error: current?.error, loading: Boolean(key) && !current };
 }
 
-export function StepDateTime({ today, guests, date, time, allowedMonths, onDate, onTime }: Props) {
+export function StepDateTime({ today, guests, date, time, allowedMonths, onDate, onTime, title, intro }: Props) {
   const { locale, t, f } = useI18n();
   const text = t.booking.dateTime;
   const firstMonth = today.slice(0, 7);
@@ -59,8 +62,8 @@ export function StepDateTime({ today, guests, date, time, allowedMonths, onDate,
   return (
     <div className="space-y-10">
       <StepTitle
-        title={text.title}
-        intro={f(text.intro, { capacity: bookingConfig.slotCapacity, hold: bookingConfig.holdMinutes })}
+        title={title ?? text.title}
+        intro={intro ?? f(text.intro, { capacity: bookingConfig.slotCapacity, hold: bookingConfig.holdMinutes })}
       />
 
       {allowedMonths && (

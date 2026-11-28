@@ -32,7 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     {user.email} · {user.role === "owner" ? "Chủ tiệm" : "Nhân viên"}
                   </p>
                 </div>
-                <AdminNav />
+                <AdminNav owner={user.role === "owner"} />
                 <p className="hidden text-right text-xs text-ink-soft md:block">
                   {user.email}
                   <br />

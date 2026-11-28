@@ -4,6 +4,7 @@ import { createBookingService } from "@/lib/booking/service";
 import { createSqlBookingStore, type SqlDatabase } from "@/lib/booking/sql-store";
 import { createTestDatabase } from "@/lib/booking/test-database";
 import type { BookingRequest } from "@/lib/booking/types";
+import { handlePaymentEvent } from "@/lib/payments/webhooks";
 
 import { createAdminService, type AdminService, type AdminUser, type Refunder } from "./service";
 
@@ -258,6 +259,72 @@ describe("admin service", () => {
 
       await admin.setCapacity(owner, { date: "2026-12-10", time: "*", capacity: null, note: "" }, nineAmTokyo);
       expect((await admin.capacitySettings("2026-12-01")).rules).toHaveLength(1);
+    });
+  });
+
+  describe("payment alerts", () => {
+    it("lists webhook events with the ones to deal with first, until the owner marks them done", async () => {
+      const booking = await paidBooking();
+      const event = (id: string, reference: string) => ({
+        provider: "stripe" as const,
+        id,
+        type: "payment_intent.succeeded",
+        kind: "paid" as const,
+        bookingId: booking.id,
+        payment: { provider: "stripe" as const, reference, amount: booking.quote.deposit, currency: "JPY" },
+      });
+      await handlePaymentEvent(db, event("evt_1", booking.payment!.reference), { bookings: web() }, later(3));
+      await handlePaymentEvent(db, event("evt_2", "pi_again"), { bookings: web() }, later(4));
+
+      expect(await admin.openPaymentAlerts()).toBe(1);
+      await expect(admin.paymentEvents(staff)).rejects.toMatchObject({ code: "forbidden" });
+      const events = await admin.paymentEvents(owner);
+      expect(events.map((e) => [e.eventId, e.outcome, e.needsAction, e.bookingReference])).toEqual([
+        ["evt_2", "paid_twice", true, booking.reference],
+        ["evt_1", "already_confirmed", false, booking.reference],
+      ]);
+
+      await expect(admin.resolvePaymentEvent(staff, "stripe", "evt_2", later(5))).rejects.toMatchObject({ code: "forbidden" });
+      await admin.resolvePaymentEvent(owner, "stripe", "evt_2", later(5));
+      expect(await admin.openPaymentAlerts()).toBe(0);
+      expect((await admin.paymentEvents(owner)).find((e) => e.eventId === "evt_2")).toMatchObject({
+        needsAction: true,
+        resolvedBy: owner.email,
+      });
+      await expect(admin.resolvePaymentEvent(owner, "stripe", "evt_2", later(6))).rejects.toMatchObject({ code: "invalid_state" });
+      expect((await admin.booking(booking.id)).log.map((e) => e.action)).toContain("payment_resolved");
+    });
+  });
+
+  describe("reports and export", () => {
+    it("are for the owner only", async () => {
+      await expect(admin.report(staff, "2026-12-01", "2026-12-31", later(5))).rejects.toMatchObject({ code: "forbidden" });
+      await expect(admin.bookingsBetween(staff, "2026-12-01", "2026-12-31")).rejects.toMatchObject({ code: "forbidden" });
+    });
+
+    it("cover paid and shop bookings visiting in the range, not unpaid holds", async () => {
+      const paid = await paidBooking();
+      await web().createBooking(request({ time: "11:00" }), nineAmTokyo);
+      await paidBooking({ date: "2027-01-05" });
+      const walkIn = await admin.createBooking(
+        owner,
+        { ...request({ time: "15:00" }), deposit: null },
+        later(3),
+      );
+
+      const report = await admin.report(owner, "2026-12-01", "2026-12-31", later(5));
+      expect(report.bookings).toBe(2);
+      expect(report.money.depositsTaken).toBe(paid.quote.deposit);
+      expect(report.sources).toEqual({ web: 1, admin: 1 });
+
+      const rows = await admin.bookingsBetween(owner, "2026-12-01", "2026-12-31");
+      expect(rows.map((b) => b.id)).toEqual([paid.id, walkIn.id]);
+    });
+
+    it("refuse a range that is not valid or longer than a year", async () => {
+      await expect(admin.report(owner, "2026-12-31", "2026-12-01", later(5))).rejects.toMatchObject({ code: "invalid_input" });
+      await expect(admin.report(owner, "2026-01-01", "2027-03-01", later(5))).rejects.toMatchObject({ code: "invalid_input" });
+      await expect(admin.bookingsBetween(owner, "2026-12", "2026-12-31")).rejects.toMatchObject({ code: "invalid_input" });
     });
   });
 });

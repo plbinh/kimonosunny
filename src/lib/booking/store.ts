@@ -22,6 +22,8 @@ export type BookingStore = {
   renewHoldIfFits(id: string, holdExpiresAt: string, limit: number, now: Date): Promise<boolean>;
   /** Confirms a pending booking if it still holds its places, or its slot still fits it. */
   confirmIfFits(id: string, payment: Payment, limit: number, now: Date): Promise<boolean>;
+  /** Moves a confirmed booking to another slot if that slot still fits it. Clears its sent reminder. */
+  moveIfFits(id: string, date: string, time: string, limit: number, now: Date): Promise<boolean>;
   /** Capacity the shop set for dates from `from` to `to`. */
   capacity(from: string, to: string): Promise<CapacityRules>;
 };
@@ -45,7 +47,8 @@ export function createBookingStore(): BookingStore {
       .filter((b) => b.id !== booking.id && b.date === booking.date && b.time === booking.time && isHolding(b, now))
       .reduce((sum, b) => sum + b.guests, 0);
 
-  const fits = (booking: Booking, limit: number, now: Date) => othersHolding(booking, now) + booking.guests <= limit;
+  const fits = (booking: Pick<Booking, "id" | "date" | "time" | "guests">, limit: number, now: Date) =>
+    othersHolding(booking, now) + booking.guests <= limit;
 
   return {
     async get(id) {
@@ -82,6 +85,15 @@ export function createBookingStore(): BookingStore {
       if (!booking || booking.status !== "pending") return false;
       if (!isHolding(booking, now) && !fits(booking, limit, now)) return false;
       bookings.set(id, { ...booking, status: "confirmed", payment: { ...payment } });
+      return true;
+    },
+
+    async moveIfFits(id, date, time, limit, now) {
+      const booking = bookings.get(id);
+      if (!booking || booking.status !== "confirmed" || !fits({ ...booking, date, time }, limit, now)) return false;
+      const moved: Booking = { ...booking, date, time };
+      delete moved.reminderSentAt;
+      bookings.set(id, moved);
       return true;
     },
 
