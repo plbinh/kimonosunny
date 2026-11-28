@@ -15,6 +15,14 @@ describe("localePath", () => {
 
 describe("switchLocalePath", () => {
   it.each([
+    ["/zh-hans/book", "ko", "/ko/book"],
+    ["/ko", "zh-hant", "/zh-hant"],
+    ["/zh-hant/book/confirmation", "en", "/en/book/confirmation"],
+  ] as const)("moves %j to %s", (pathname, locale, expected) => {
+    expect(switchLocalePath(pathname, locale)).toBe(expected);
+  });
+
+  it.each([
     ["/en", "/ja"],
     ["/en/book", "/ja/book"],
     ["/ja/book/confirmation", "/en/book/confirmation"],

@@ -152,7 +152,7 @@ function DemoPayment({ method, booking, onPaid }: { method: Method; booking: Pub
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3 rounded-xl bg-gold/15 px-4 py-3 text-sm">
-        <span className="mt-0.5 rounded-full bg-gold px-2 py-0.5 text-[0.65rem] font-bold tracking-wider text-night uppercase">
+        <span className="mt-0.5 shrink-0 rounded-full bg-gold px-2 py-0.5 text-[0.65rem] font-bold tracking-wider whitespace-nowrap text-night uppercase">
           {text.demoBadge}
         </span>
         <p>

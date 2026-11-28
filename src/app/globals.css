@@ -58,48 +58,76 @@ body {
 }
 
 /*
- * Japanese pages. Cormorant has a small x-height, so Japanese glyphs at the same size look about
- * 40% larger and need more line height. Faux italics are dropped: the highlight colour stays.
+ * Japanese, Korean and Chinese pages. Cormorant has a small x-height, so CJK glyphs at the same size
+ * look about 40% larger and need more line height. Faux italics are dropped: the highlight colour stays.
+ * Rules test the element's own language, so an English accent inside a Japanese page keeps its italics.
  */
-:lang(ja) {
+:root:lang(ko) {
+  --font-display: var(--font-cormorant), "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Batang", serif;
+  --font-sans: var(--font-manrope), "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+}
+
+:root:lang(zh-hans) {
+  --font-display: var(--font-cormorant), "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+  --font-sans: var(--font-manrope), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+
+:root:lang(zh-hant) {
+  --font-display: var(--font-cormorant), "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "PMingLiU", serif;
+  --font-sans: var(--font-manrope), "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+}
+
+:lang(ja),
+:lang(zh) {
   line-break: strict;
 }
 
-:lang(ja) p {
+/* Korean breaks lines between words, not inside them. */
+:lang(ko) {
+  word-break: keep-all;
+}
+
+p:is(:lang(ja), :lang(ko), :lang(zh)) {
   text-wrap: pretty;
 }
 
-:lang(ja) :is(h1, h2, h3, [data-statement]) {
+:is(h1, h2, h3, [data-statement]):lang(ja) {
   word-break: auto-phrase;
+}
+
+:is(h1, h2, h3, [data-statement]):is(:lang(ja), :lang(zh)) {
   letter-spacing: 0.02em;
 }
 
-:lang(ja) :is(em, .italic) {
+:is(h1, h2, h3, [data-statement]):lang(ko) {
+  letter-spacing: -0.01em;
+}
+
+:is(em, .italic):is(:lang(ja), :lang(ko), :lang(zh)) {
   font-style: normal;
 }
 
-:lang(ja) [data-hero-title] {
+[data-hero-title]:is(:lang(ja), :lang(ko), :lang(zh)) {
   font-size: clamp(2.4rem, 5.6vw, 5.2rem);
   line-height: 1.2;
 }
 
-:lang(ja) [data-title] {
+[data-title]:is(:lang(ja), :lang(ko), :lang(zh)) {
   font-size: clamp(2rem, 3.9vw, 3.4rem);
   line-height: 1.3;
 }
 
-:lang(ja) [data-statement] {
+[data-statement]:is(:lang(ja), :lang(ko), :lang(zh)) {
   font-size: clamp(1.45rem, 2.9vw, 2.6rem);
   line-height: 1.6;
 }
 
-:lang(ja) [data-cta-title] {
+[data-cta-title]:is(:lang(ja), :lang(ko), :lang(zh)) {
   font-size: clamp(2.2rem, 5vw, 4.6rem);
   line-height: 1.25;
 }
 
-:lang(ja) h1.font-display,
-:lang(ja) h2.font-display {
+:is(h1, h2).font-display:is(:lang(ja), :lang(ko), :lang(zh)) {
   line-height: 1.3;
 }
 

@@ -46,6 +46,16 @@ describe("phraseChunks", () => {
     expect(chunks.some((c) => c.endsWith("1分"))).toBe(true);
   });
 
+  it.each([
+    ["zh-hans", "穿着和服，漫步浅草。"],
+    ["zh-hant", "穿著和服，漫步淺草。"],
+  ] as const)("splits %s text into phrases without breaking before punctuation", (locale, chinese) => {
+    const chunks = phraseChunks(chinese, locale);
+    expect(chunks.join("")).toBe(chinese);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks.slice(1)) expect(chunk).not.toMatch(/^[，。、]/);
+  });
+
   it("keeps opening brackets with the word that follows", () => {
     const chunks = phraseChunks("お店で「レース着物」を選ぶ", "ja");
     expect(chunks.join("")).toBe("お店で「レース着物」を選ぶ");

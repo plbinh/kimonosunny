@@ -40,7 +40,9 @@ Không có key thì Stripe và PayPal chạy chế độ demo, không trừ ti�
 
 ## Ngôn ngữ
 
-Trang có tiếng Anh (`/en`) và tiếng Nhật (`/ja`). Vào `/` hoặc `/book` sẽ được chuyển sang ngôn ngữ khách đã chọn trước đó (cookie `NEXT_LOCALE`), nếu chưa chọn thì theo ngôn ngữ trình duyệt, mặc định là tiếng Anh. Phần chuyển hướng nằm trong `redirects()` của `next.config.ts`, nên các trang vẫn được dựng sẵn và không cần proxy trên Cloudflare.
+Trang có 5 ngôn ngữ: tiếng Anh (`/en`), Nhật (`/ja`), Hàn (`/ko`), Trung giản thể (`/zh-hans`) và Trung phồn thể (`/zh-hant`, dùng cho Đài Loan và Hồng Kông). Vào `/` hoặc `/book` sẽ được chuyển sang ngôn ngữ khách đã chọn trước đó (cookie `NEXT_LOCALE`), nếu chưa chọn thì theo ngôn ngữ trình duyệt, mặc định là tiếng Anh. Phần chuyển hướng nằm trong `redirects()` của `next.config.ts`, nên các trang vẫn được dựng sẵn và không cần proxy trên Cloudflare.
+
+Tiếng Nhật dùng font Noto tải từ Google Fonts (tự host qua `next/font`); tiếng Hàn và Trung dùng font có sẵn trên máy khách (PingFang, Songti, Apple SD Gothic Neo, Microsoft YaHei/JhengHei, Malgun Gothic, Noto CJK trên Android) để không phải tải thêm CSS font cho mọi trang.
 
 Toàn bộ chữ nằm trong `src/i18n/dictionaries/` (`en.ts` là bản gốc). Thêm một ngôn ngữ:
 

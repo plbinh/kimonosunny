@@ -11,14 +11,16 @@ const target = (locale: Locale, path: string) => `/${locale}${path === "/" ? "" 
 
 /**
  * Accept-Language whose first supported entry is `locale`.
- * Entries before it may be any unsupported language (for example "ko-KR,ko;q=0.9,ja;q=0.8" → ja).
+ * Entries before it may be any unsupported language (for example "vi-VN,vi;q=0.9,ja;q=0.8" → ja).
  * Browsers list languages in order of preference, so the q values are not needed.
  */
 function acceptLanguagePattern(locale: Locale) {
   const anySupported = locales.map((l) => localeSettings[l].acceptLanguage).join("|");
   const entryEnd = "(?:\\s*;[^,]*)?";
-  const skipped = `(?:(?!(?:${anySupported})${entryEnd}(?:,|$))[^,]*,\\s*)*`;
-  return `${skipped}${localeSettings[locale].acceptLanguage}${entryEnd}(?:,.*)?`;
+  // The lookahead allows the space after a comma, so a supported entry cannot be skipped
+  // by treating its leading space as part of an unsupported one.
+  const skipped = `(?:(?!\\s*(?:${anySupported})${entryEnd}(?:,|$))[^,]*,)*`;
+  return `${skipped}\\s*${localeSettings[locale].acceptLanguage}${entryEnd}(?:,.*)?`;
 }
 
 /**
