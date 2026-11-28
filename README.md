@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sunny Kimono
 
-## Getting Started
+Trang demo cho tiệm thuê kimono: trang giới thiệu, luồng đặt chỗ 4 bước, đặt cọc qua Stripe hoặc PayPal (tự chuyển sang chế độ demo khi chưa có key). Next.js 16, chạy trên Cloudflare Workers qua [OpenNext](https://opennext.js.org/cloudflare).
 
-First, run the development server:
+Đang chạy ở https://kimonosunny.phlybi.io.vn (Worker `kimonosunny`).
+
+## Chạy trên máy
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # Next dev server, http://localhost:3000
+npm test             # vitest
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Thử đúng bản sẽ chạy trên Cloudflare (Workers runtime giả lập, http://localhost:8787):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run preview
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Cập nhật trang trên mạng
 
-## Learn More
+Sửa code, kiểm tra bằng `npm test`, `npm run lint`, `npm run preview`, rồi:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run deploy
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Lệnh này build bằng OpenNext, đưa trang dựng sẵn vào static assets và chạy `wrangler deploy`. Cần đăng nhập wrangler (`npx wrangler login`) vào tài khoản Cloudflare chứa tên miền `phlybi.io.vn`. Tên miền phụ khai báo ở `routes` trong `wrangler.jsonc`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Xem log khi trang chạy: `npx wrangler tail kimonosunny`.
 
-## Deploy on Vercel
+## Key thanh toán
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Không có key thì Stripe và PayPal chạy chế độ demo, không trừ tiền. Muốn dùng key test:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Trên máy: chép `.env.example` thành `.env.local` (cho `npm run dev`) hoặc `.dev.vars` (cho `npm run preview`) rồi điền key.
+- Trên Cloudflare: `npx wrangler secret put STRIPE_SECRET_KEY` (tương tự cho `STRIPE_PUBLISHABLE_KEY`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`); `PAYPAL_ENVIRONMENT` đặt ở `vars` trong `wrangler.jsonc`.
+
+## Giới hạn hiện tại
+
+- Đặt chỗ lưu trong bộ nhớ của Worker (`src/lib/booking/store.ts`), không có cơ sở dữ liệu: dữ liệu mất khi Worker khởi động lại, và các bản Worker ở những nơi khác nhau không thấy đặt chỗ của nhau. Chỉ dùng làm demo; muốn dùng thật thì chuyển store sang D1 hoặc KV.
+- `cacheComponents` của Next.js đang tắt trong `next.config.ts` vì chưa chạy được trên Cloudflare Workers (request bị treo).
+- Ảnh `next/image` được phục vụ nguyên bản, không resize (chưa gắn binding Cloudflare Images).

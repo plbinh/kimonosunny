@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents / partialPrefetching are off: they rely on setTimeout behaviour that
+  // Cloudflare Workers does not provide, so pages hang there (OpenNext warns about this).
   turbopack: {
     rules: {
       "*.css": {

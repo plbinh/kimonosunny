@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kimonosunny",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Worker tự gọi lại chính nó (OpenNext dùng cho cache); tên phải trùng "name"
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "kimonosunny"
+    }
+  ],
+  "routes": [
+    // Custom domain: wrangler tạo bản ghi DNS và chứng chỉ cho tên miền phụ này
+    { "pattern": "kimonosunny.phlybi.io.vn", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}
