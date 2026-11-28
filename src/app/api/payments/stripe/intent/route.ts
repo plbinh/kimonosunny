@@ -6,7 +6,7 @@ import { createDepositIntent } from "@/lib/payments/stripe";
 export async function POST(request: Request) {
   try {
     const { bookingId } = await readJson(request, bookingIdSchema);
-    const booking = bookingService.holdForPayment(bookingId, new Date());
+    const booking = await bookingService().holdForPayment(bookingId, new Date());
     const clientSecret = await createDepositIntent(booking);
     return Response.json({ clientSecret, holdExpiresAt: booking.holdExpiresAt });
   } catch (error) {

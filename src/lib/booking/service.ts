@@ -5,8 +5,8 @@ import { getDayAvailability, getMonthAvailability, mockBookedGuests, type Booked
 import { bookingConfig } from "./config";
 import { BookingError } from "./errors";
 import { computeQuote } from "./pricing";
-import type { BookingStore } from "./store";
-import { isValidDate, monthOf } from "./time";
+import { isHolding, slotKey, type BookingStore } from "./store";
+import { isValidDate, monthDates, monthOf } from "./time";
 import type { Booking, BookingRequest, PaymentRecord, PublicBooking } from "./types";
 
 const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -21,35 +21,32 @@ const holdUntil = (now: Date) => new Date(now.getTime() + bookingConfig.holdMinu
 export function createBookingService(store: BookingStore, options: { baseline?: BookedGuests } = {}) {
   const baseline = options.baseline ?? mockBookedGuests;
 
-  const isHolding = (booking: Booking, now: Date) =>
-    booking.status === "confirmed" || new Date(booking.holdExpiresAt).getTime() > now.getTime();
+  /** Places website bookings may still take in a slot (the baseline stands for bookings made elsewhere). */
+  const limitFor = (date: string, time: string) => bookingConfig.slotCapacity - baseline(date, time);
 
-  const bookedAt = (date: string, time: string, now: Date, excludeId?: string) =>
-    baseline(date, time) +
-    store
-      .all()
-      .filter((b) => b.id !== excludeId && b.date === date && b.time === time && isHolding(b, now))
-      .reduce((sum, b) => sum + b.guests, 0);
+  const bookedBetween = async (from: string, to: string, now: Date): Promise<BookedGuests> => {
+    const held = await store.heldGuests(from, to, now);
+    return (date, time) => baseline(date, time) + (held.get(slotKey(date, time)) ?? 0);
+  };
 
-  const hasRoom = (booking: Booking, now: Date) =>
-    bookedAt(booking.date, booking.time, now, booking.id) + booking.guests <= bookingConfig.slotCapacity;
-
-  const require = (id: string) => {
-    const booking = store.get(id);
+  const require = async (id: string) => {
+    const booking = await store.get(id);
     if (!booking) throw new BookingError("not_found", "We could not find this booking.");
     return booking;
   };
 
   return {
-    dayAvailability(date: string, guests: number, now: Date) {
-      return getDayAvailability({ date, guests, now, booked: (d, t) => bookedAt(d, t, now) });
+    async dayAvailability(date: string, guests: number, now: Date) {
+      return getDayAvailability({ date, guests, now, booked: await bookedBetween(date, date, now) });
     },
 
-    monthAvailability(month: string, guests: number, now: Date) {
-      return getMonthAvailability({ month, guests, now, booked: (d, t) => bookedAt(d, t, now) });
+    async monthAvailability(month: string, guests: number, now: Date) {
+      const dates = monthDates(month);
+      const booked = await bookedBetween(dates[0], dates[dates.length - 1], now);
+      return getMonthAvailability({ month, guests, now, booked });
     },
 
-    createBooking(request: BookingRequest, now: Date): Booking {
+    async createBooking(request: BookingRequest, now: Date): Promise<Booking> {
       const quote = computeQuote(request);
       if (!isValidDate(request.date)) {
         throw new BookingError("slot_unavailable", "This date is not available.");
@@ -66,7 +63,7 @@ export function createBookingService(store: BookingStore, options: { baseline?: 
         date: request.date,
         guests: quote.guests,
         now,
-        booked: (d, t) => bookedAt(d, t, now),
+        booked: await bookedBetween(request.date, request.date, now),
       });
       const slot = day.slots.find((s) => s.time === request.time);
       if (!slot || slot.reason === "past") {
@@ -76,66 +73,79 @@ export function createBookingService(store: BookingStore, options: { baseline?: 
         throw new BookingError("slot_full", "This time has just filled up. Please choose another one.");
       }
 
-      const booking: Booking = {
-        id: crypto.randomUUID(),
-        reference: makeReference(),
-        status: "pending",
-        createdAt: now.toISOString(),
-        holdExpiresAt: holdUntil(now),
-        date: request.date,
-        time: request.time,
-        guests: quote.guests,
-        quote,
-        contact: {
-          name: request.contact.name.trim(),
-          email: request.contact.email.trim(),
-          phone: request.contact.phone.trim(),
-          notes: request.contact.notes.trim(),
-        },
-        locale: request.locale ?? defaultLocale,
-      };
-      store.save(booking);
-      return booking;
+      // References are short, so on the rare clash with an existing one, draw another.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const booking: Booking = {
+          id: crypto.randomUUID(),
+          reference: makeReference(),
+          status: "pending",
+          createdAt: now.toISOString(),
+          holdExpiresAt: holdUntil(now),
+          date: request.date,
+          time: request.time,
+          guests: quote.guests,
+          quote,
+          contact: {
+            name: request.contact.name.trim(),
+            email: request.contact.email.trim(),
+            phone: request.contact.phone.trim(),
+            notes: request.contact.notes.trim(),
+          },
+          locale: request.locale ?? defaultLocale,
+        };
+        const result = await store.insertIfFits(booking, limitFor(booking.date, booking.time), now);
+        if (result === "inserted") return booking;
+        if (result === "full") {
+          throw new BookingError("slot_full", "This time has just filled up. Please choose another one.");
+        }
+      }
+      throw new Error("Could not find a free booking reference.");
     },
 
-    holdForPayment(id: string, now: Date): Booking {
-      const booking = require(id);
+    async holdForPayment(id: string, now: Date): Promise<Booking> {
+      const booking = await require(id);
       if (booking.status === "confirmed") {
         throw new BookingError("already_paid", "This booking has already been paid.");
       }
       if (isHolding(booking, now)) return booking;
-      if (!hasRoom(booking, now)) {
-        throw new BookingError("hold_expired", "Your hold has expired and the time is no longer available.");
+      const holdExpiresAt = holdUntil(now);
+      if (await store.renewHoldIfFits(id, holdExpiresAt, limitFor(booking.date, booking.time), now)) {
+        return { ...booking, holdExpiresAt };
       }
-      const renewed = { ...booking, holdExpiresAt: holdUntil(now) };
-      store.save(renewed);
-      return renewed;
+      if ((await require(id)).status === "confirmed") {
+        throw new BookingError("already_paid", "This booking has already been paid.");
+      }
+      throw new BookingError("hold_expired", "Your hold has expired and the time is no longer available.");
     },
 
-    confirmBooking(id: string, payment: PaymentRecord, now: Date): Booking {
-      const booking = require(id);
+    async confirmBooking(id: string, payment: PaymentRecord, now: Date): Promise<Booking> {
+      const samePayment = (b: Booking) =>
+        b.payment?.provider === payment.provider && b.payment.reference === payment.reference;
+
+      const booking = await require(id);
       if (booking.status === "confirmed") {
-        if (booking.payment?.provider === payment.provider && booking.payment.reference === payment.reference) {
-          return booking;
-        }
+        if (samePayment(booking)) return booking;
         throw new BookingError("already_paid", "This booking has already been paid.");
       }
       if (payment.currency !== "JPY" || payment.amount !== booking.quote.deposit) {
         throw new BookingError("amount_mismatch", "The amount paid does not match the deposit.");
       }
-      if (!isHolding(booking, now) && !hasRoom(booking, now)) {
-        throw new BookingError(
-          "slot_taken",
-          "Your payment went through, but the time was taken while the hold had expired. We will contact you to rebook or refund.",
-        );
+
+      const paid = { ...payment, paidAt: now.toISOString() };
+      if (await store.confirmIfFits(id, paid, limitFor(booking.date, booking.time), now)) {
+        return { ...booking, status: "confirmed", payment: paid };
       }
-      const confirmed: Booking = {
-        ...booking,
-        status: "confirmed",
-        payment: { ...payment, paidAt: now.toISOString() },
-      };
-      store.save(confirmed);
-      return confirmed;
+
+      // Someone confirmed it at the same moment (the same payment arriving twice), or the slot is gone.
+      const current = await require(id);
+      if (current.status === "confirmed") {
+        if (samePayment(current)) return current;
+        throw new BookingError("already_paid", "This booking has already been paid.");
+      }
+      throw new BookingError(
+        "slot_taken",
+        "Your payment went through, but the time was taken while the hold had expired. We will contact you to rebook or refund.",
+      );
     },
 
     getBooking(id: string) {

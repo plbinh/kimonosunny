@@ -10,9 +10,9 @@ const schema = bookingIdSchema.extend({ paymentIntentId: z.string().min(3).max(1
 export async function POST(request: Request) {
   try {
     const { bookingId, paymentIntentId } = await readJson(request, schema);
-    const booking = bookingService.getBooking(bookingId);
+    const booking = await bookingService().getBooking(bookingId);
     const payment = await verifyDepositIntent(paymentIntentId, booking);
-    const confirmed = bookingService.confirmBooking(bookingId, payment, new Date());
+    const confirmed = await bookingService().confirmBooking(bookingId, payment, new Date());
     return Response.json(toPublicBooking(confirmed));
   } catch (error) {
     return errorResponse(error);

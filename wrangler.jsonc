@@ -15,6 +15,15 @@
       "service": "kimonosunny"
     }
   ],
+  "d1_databases": [
+    {
+      // Đặt chỗ của khách (bảng bookings). Migration trong thư mục migrations/
+      "binding": "DB",
+      "database_name": "kimonosunny",
+      "database_id": "eb197659-e059-422c-afbb-da1ab41b1a33",
+      "migrations_dir": "migrations"
+    }
+  ],
   "routes": [
     // Custom domain: wrangler tạo bản ghi DNS và chứng chỉ cho tên miền phụ này
     { "pattern": "kimonosunny.phlybi.io.vn", "custom_domain": true }

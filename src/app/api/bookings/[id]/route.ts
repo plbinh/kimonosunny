@@ -11,7 +11,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/booking
     if (!bookingIdSchema.safeParse({ bookingId: id }).success) {
       throw new BookingError("not_found", "We could not find this booking.");
     }
-    return Response.json(toPublicBooking(bookingService.getBooking(id)));
+    return Response.json(toPublicBooking(await bookingService().getBooking(id)));
   } catch (error) {
     return errorResponse(error);
   }

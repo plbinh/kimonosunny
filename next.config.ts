@@ -1,3 +1,4 @@
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 import { PAGE_PATHS } from "./src/i18n/paths";
@@ -26,3 +27,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// Gives `next dev` the Cloudflare bindings from wrangler.jsonc (the local D1 database in .wrangler/).
+initOpenNextCloudflareForDev();

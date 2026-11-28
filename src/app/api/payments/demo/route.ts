@@ -18,12 +18,12 @@ export async function POST(request: Request) {
       throw new BookingError("invalid_request", "Demo payments are off because real payments are set up.");
     }
     const now = new Date();
-    const booking = bookingService.holdForPayment(bookingId, now);
+    const booking = await bookingService().holdForPayment(bookingId, now);
     await new Promise((resolve) => setTimeout(resolve, 900));
     if (outcome === "decline") {
       throw new BookingError("payment_declined", "Your card was declined (demo). Try again or use another method.");
     }
-    const confirmed = bookingService.confirmBooking(
+    const confirmed = await bookingService().confirmBooking(
       bookingId,
       { provider: "demo", reference: `demo_${method}_${crypto.randomUUID().slice(0, 8)}`, amount: booking.quote.deposit, currency: "JPY" },
       new Date(),

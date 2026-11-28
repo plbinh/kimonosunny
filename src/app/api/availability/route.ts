@@ -12,9 +12,9 @@ export async function GET(request: NextRequest) {
     const now = new Date();
     const query = parsed.data;
     if ("date" in query) {
-      return Response.json(bookingService.dayAvailability(query.date, query.guests, now));
+      return Response.json(await bookingService().dayAvailability(query.date, query.guests, now));
     }
-    return Response.json({ month: query.month, days: bookingService.monthAvailability(query.month, query.guests, now) });
+    return Response.json({ month: query.month, days: await bookingService().monthAvailability(query.month, query.guests, now) });
   } catch (error) {
     return errorResponse(error);
   }
