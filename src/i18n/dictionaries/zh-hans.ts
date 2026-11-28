@@ -228,6 +228,20 @@ const zhHans: Dictionary = {
     demo: "设计演示",
   },
 
+  email: {
+    confirmedSubject: "您的和服预约 {reference} 已确认",
+    reminderSubject: "明天 {time} 的和服预约提醒（{reference}）",
+    greeting: "{name}，您好：",
+    confirmedIntro: "感谢您预约 Sunny 和服租赁。订金已支付，您的时段已为您保留。",
+    reminderIntro: "期待明天在浅草与您见面。以下是您的预约详情。",
+    details: "预约详情",
+    depositPaid: "已付订金",
+    address: "地址",
+    map: "地图",
+    policy: "到店3天前可免费取消或更改预约，直接回复此邮件即可。",
+    closing: "期待在浅草与您相见。",
+  },
+
   booking: {
     header: {
       secure: "安全预约",
@@ -354,6 +368,7 @@ const zhHans: Dictionary = {
       loading: "正在加载预约…",
       missingId: "此链接缺少预约编号。",
       notPaid: "我们尚未收到这笔预约的订金，因此预约尚未确认。",
+      cancelled: "这笔预约已取消。如有疑问，请联系我们。",
       problem: "出了点问题",
       startAgain: "重新预约",
       emailUs: "发邮件联系我们",

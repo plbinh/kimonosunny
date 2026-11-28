@@ -48,3 +48,12 @@ export async function verifyDepositIntent(paymentIntentId: string, booking: Book
     currency: intent.currency.toUpperCase(),
   };
 }
+
+/** Returns `amount` yen of a card deposit and gives the refund id. Safe to retry for the same booking. */
+export async function refundCardPayment(paymentIntentId: string, amount: number, booking: Booking) {
+  const refund = await stripe().refunds.create(
+    { payment_intent: paymentIntentId, amount, metadata: { bookingId: booking.id, reference: booking.reference } },
+    { idempotencyKey: `refund-${booking.id}-${amount}` },
+  );
+  return refund.id;
+}

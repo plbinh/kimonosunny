@@ -71,6 +71,13 @@ describe.each([
     expect((await store.heldGuests("2026-12-03", "2026-12-31", at(5))).size).toBe(0);
   });
 
+  it("releases the places of a cancelled booking and keeps those of a guest who arrived", async () => {
+    const store = makeStore();
+    await store.insertIfFits(booking({ guests: 3, status: "cancelled" }), 8, t0);
+    await store.insertIfFits(booking({ guests: 2, status: "checked_in", holdExpiresAt: t0.toISOString() }), 8, t0);
+    expect((await store.heldGuests("2026-12-02", "2026-12-02", at(30))).get("2026-12-02 13:00")).toBe(2);
+  });
+
   it("adds a booking only while the slot still fits it", async () => {
     const store = makeStore();
     expect(await store.insertIfFits(booking({ guests: 6 }), 8, t0)).toBe("inserted");
@@ -112,5 +119,26 @@ describe.each([
     await store.insertIfFits(booking({ guests: 6, holdExpiresAt: at(31).toISOString() }), 8, at(16));
     expect(await store.confirmIfFits(late.id, paid(), 8, at(18))).toBe(false);
     expect((await store.get(late.id))?.status).toBe("pending");
+  });
+});
+
+describe("SQL booking store capacity", () => {
+  it("reads the default capacity and the rules the shop set", async () => {
+    const db = createTestDatabase();
+    const store = createSqlBookingStore(db);
+    expect(await store.capacity("2026-12-01", "2026-12-31")).toEqual({ defaultCapacity: null, rules: new Map() });
+
+    await db.prepare("INSERT INTO settings (key, value) VALUES ('default_capacity', '6')").bind().run();
+    await db.prepare("INSERT INTO slot_capacity (date, time, capacity, note) VALUES (?, ?, ?, ?)").bind("2026-12-24", "*", 0, "Holiday").run();
+    await db.prepare("INSERT INTO slot_capacity (date, time, capacity, note) VALUES (?, ?, ?, ?)").bind("2026-12-02", "13:00", 3, "").run();
+    await db.prepare("INSERT INTO slot_capacity (date, time, capacity, note) VALUES (?, ?, ?, ?)").bind("2027-01-02", "*", 4, "").run();
+
+    expect(await store.capacity("2026-12-01", "2026-12-31")).toEqual({
+      defaultCapacity: 6,
+      rules: new Map([
+        ["2026-12-02 13:00", 3],
+        ["2026-12-24 *", 0],
+      ]),
+    });
   });
 });

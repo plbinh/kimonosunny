@@ -282,6 +282,20 @@ const en = {
     demo: "Design demo",
   },
 
+  email: {
+    confirmedSubject: "Your kimono booking {reference} is confirmed",
+    reminderSubject: "See you tomorrow at {time}: kimono booking {reference}",
+    greeting: "Hello {name},",
+    confirmedIntro: "Thank you for booking with Sunny Kimono Rental. Your deposit is paid and your time is reserved.",
+    reminderIntro: "We look forward to seeing you tomorrow in Asakusa. Here are your booking details.",
+    details: "Your booking",
+    depositPaid: "Deposit paid",
+    address: "Address",
+    map: "Map",
+    policy: "You can cancel or change your booking for free up to 3 days before your visit. Just reply to this email.",
+    closing: "See you in Asakusa,",
+  },
+
   booking: {
     header: {
       secure: "Secure booking",
@@ -410,6 +424,7 @@ const en = {
       loading: "Loading your booking…",
       missingId: "This link is missing its booking number.",
       notPaid: "We have not received your deposit for this booking yet, so it is not confirmed.",
+      cancelled: "This booking has been cancelled. Please contact us if you have any questions.",
       problem: "Something is not right",
       startAgain: "Start a new booking",
       emailUs: "Email us",

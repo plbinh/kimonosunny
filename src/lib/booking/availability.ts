@@ -4,7 +4,12 @@ import type { DayAvailability, DayStatus } from "./types";
 
 export type BookedGuests = (date: string, time: string) => number;
 
-type DayQuery = { date: string; guests: number; now: Date; booked: BookedGuests };
+/** Guests a slot can take. Defaults to the built-in capacity. */
+export type SlotCapacity = (date: string, time: string) => number;
+
+const defaultCapacity: SlotCapacity = () => bookingConfig.slotCapacity;
+
+type DayQuery = { date: string; guests: number; now: Date; booked: BookedGuests; capacity?: SlotCapacity };
 
 function hash(input: string) {
   let h = 2166136261;
@@ -30,13 +35,18 @@ function closedStatus(date: string, now: Date): DayStatus | null {
   return null;
 }
 
-export function getDayAvailability({ date, guests, now, booked }: DayQuery): DayAvailability {
+export function getDayAvailability({ date, guests, now, booked, capacity = defaultCapacity }: DayQuery): DayAvailability {
   const closed = closedStatus(date, now);
   if (closed) return { date, status: closed, slots: [] };
+  if (slotTimes().every((time) => capacity(date, time) <= 0)) return { date, status: "closed", slots: [] };
 
   const earliest = now.getTime() + bookingConfig.leadTimeMinutes * 60_000;
   const slots = slotTimes().map((time) => {
-    const remaining = Math.max(0, bookingConfig.slotCapacity - booked(date, time));
+    const size = capacity(date, time);
+    const remaining = Math.max(0, size - booked(date, time));
+    if (size <= 0) {
+      return { time, remaining: 0, available: false, reason: "closed" as const };
+    }
     if (tokyoEpoch(date, time) < earliest) {
       return { time, remaining, available: false, reason: "past" as const };
     }

@@ -103,3 +103,14 @@ export async function captureDepositOrder(orderId: string, booking: Booking): Pr
     currency: capture.amount.currency_code,
   };
 }
+
+/** Returns `amount` yen of a captured PayPal payment and gives the refund id. */
+export async function refundCapture(captureId: string, amount: number, booking: Booking) {
+  if (!/^[A-Z0-9]{10,30}$/.test(captureId)) throw new BookingError("invalid_request", "Unknown PayPal capture.");
+  const refund = await paypalRequest<{ id: string; status: string }>(
+    `/v2/payments/captures/${captureId}/refund`,
+    { amount: { currency_code: "JPY", value: String(amount) }, note_to_payer: `Booking ${booking.reference} cancelled` },
+    `refund-${booking.id}`,
+  );
+  return refund.id;
+}

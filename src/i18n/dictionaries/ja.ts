@@ -232,6 +232,20 @@ const ja: Dictionary = {
     demo: "デザインデモ",
   },
 
+  email: {
+    confirmedSubject: "【Sunny 着物レンタル】ご予約確定のお知らせ（{reference}）",
+    reminderSubject: "【Sunny 着物レンタル】明日 {time} のご予約について（{reference}）",
+    greeting: "{name}様",
+    confirmedIntro: "このたびは Sunny 着物レンタルをご予約いただき、ありがとうございます。予約金のお支払いが完了し、ご予約が確定しました。",
+    reminderIntro: "明日、浅草でお会いできるのを楽しみにしております。ご予約内容をお知らせします。",
+    details: "ご予約内容",
+    depositPaid: "お支払い済みの予約金",
+    address: "住所",
+    map: "地図",
+    policy: "ご来店の3日前までは、キャンセル・変更を無料で承ります。このメールにご返信ください。",
+    closing: "浅草でお待ちしております。",
+  },
+
   booking: {
     header: {
       secure: "安全な予約",
@@ -359,6 +373,7 @@ const ja: Dictionary = {
       loading: "ご予約を読み込んでいます…",
       missingId: "このリンクには予約番号が含まれていません。",
       notPaid: "このご予約の予約金がまだ確認できていないため、ご予約は確定していません。",
+      cancelled: "このご予約はキャンセルされています。ご不明な点は当店までお問い合わせください。",
       problem: "問題が発生しました",
       startAgain: "新しく予約する",
       emailUs: "メールで問い合わせる",

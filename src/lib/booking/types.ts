@@ -40,7 +40,8 @@ export type BookingRequest = Selection & {
   locale?: Locale;
 };
 
-export type PaymentProvider = "stripe" | "paypal" | "demo";
+/** "manual": a deposit the shop took itself (cash, bank transfer) for a booking made in the admin. */
+export type PaymentProvider = "stripe" | "paypal" | "demo" | "manual";
 
 export type PaymentRecord = {
   provider: PaymentProvider;
@@ -49,10 +50,18 @@ export type PaymentRecord = {
   currency: string;
 };
 
+/**
+ * pending: waiting for the deposit, holds its places until holdExpiresAt.
+ * confirmed → checked_in (arrived) → completed (balance paid); or no_show; or cancelled (places released).
+ */
+export type BookingStatus = "pending" | "confirmed" | "checked_in" | "completed" | "no_show" | "cancelled";
+
+export type BalanceMethod = "cash" | "card" | "other";
+
 export type Booking = {
   id: string;
   reference: string;
-  status: "pending" | "confirmed";
+  status: BookingStatus;
   createdAt: string;
   holdExpiresAt: string;
   date: string;
@@ -62,9 +71,20 @@ export type Booking = {
   contact: Contact;
   locale: Locale;
   payment?: PaymentRecord & { paidAt: string };
+  /** Made by staff in the admin rather than by the guest online. */
+  source?: "web" | "admin";
+  checkedInAt?: string;
+  completedAt?: string;
+  balancePaid?: { amount: number; method: BalanceMethod };
+  noShowAt?: string;
+  cancelledAt?: string;
+  cancelReason?: string;
+  refund?: { amount: number; reference?: string };
+  internalNotes?: string;
+  reminderSentAt?: string;
 };
 
-export type SlotStatus = "past" | "full";
+export type SlotStatus = "past" | "full" | "closed";
 
 export type Slot = {
   time: string;
@@ -81,6 +101,12 @@ export type DayAvailability = {
   slots: Slot[];
 };
 
-export type PublicBooking = Omit<Booking, "contact"> & {
+/** What the guest's browser may see: no phone, a masked email, no staff notes or audit details. */
+export type PublicBooking = Pick<
+  Booking,
+  "id" | "reference" | "createdAt" | "holdExpiresAt" | "date" | "time" | "guests" | "quote" | "locale"
+> & {
+  status: "pending" | "confirmed" | "cancelled";
   contact: { name: string; email: string };
+  payment?: Pick<NonNullable<Booking["payment"]>, "provider" | "reference" | "amount" | "currency" | "paidAt">;
 };

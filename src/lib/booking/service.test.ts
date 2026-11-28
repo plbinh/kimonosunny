@@ -135,11 +135,48 @@ describe.each(backends)("booking service, %s", (_name, makeBackend) => {
     expect((await service.createBooking(request(), nineAmTokyo)).locale).toBe("en");
   });
 
-  it("hides contact details in the public view", async () => {
+  it("hides contact details and staff data in the public view", async () => {
     const booking = await service.createBooking(request(), nineAmTokyo);
-    const visible = toPublicBooking(booking);
+    const visible = toPublicBooking({ ...booking, internalNotes: "VIP, allergic to wool", status: "checked_in" });
     expect(visible.contact).toEqual({ name: "Mai Tran", email: "ma•••@example.com" });
+    expect(visible.status).toBe("confirmed");
     expect(JSON.stringify(visible)).not.toContain("+81 90");
+    expect(JSON.stringify(visible)).not.toContain("VIP");
+    expect(toPublicBooking({ ...booking, status: "cancelled" }).status).toBe("cancelled");
+  });
+
+  describe("capacity set by the shop", () => {
+    const withCapacity = (defaultCapacity: number | null, rules: [string, number][]) => {
+      const store = open();
+      return createBookingService(
+        { ...store, capacity: async () => ({ defaultCapacity, rules: new Map(rules) }) },
+        { baseline: () => 0 },
+      );
+    };
+
+    it("uses the shop's default capacity", async () => {
+      const shop = withCapacity(3, []);
+      await expect(shop.createBooking(request(lace(4)), nineAmTokyo)).rejects.toMatchObject({ code: "slot_full" });
+      expect((await shop.createBooking(request(lace(3)), nineAmTokyo)).status).toBe("pending");
+    });
+
+    it("lets a slot rule win over a day rule", async () => {
+      const shop = withCapacity(8, [
+        ["2026-12-02 *", 4],
+        ["2026-12-02 14:00", 6],
+      ]);
+      await expect(shop.createBooking(request(lace(5)), nineAmTokyo)).rejects.toMatchObject({ code: "slot_full" });
+      expect((await shop.createBooking(request({ ...lace(5), time: "14:00" }), nineAmTokyo)).status).toBe("pending");
+      const day = await shop.dayAvailability("2026-12-02", 1, nineAmTokyo);
+      expect(day.slots.find((x) => x.time === "13:00")?.remaining).toBe(4);
+    });
+
+    it("refuses a day the shop closed", async () => {
+      const shop = withCapacity(8, [["2026-12-02 *", 0]]);
+      await expect(shop.createBooking(request(), nineAmTokyo)).rejects.toMatchObject({ code: "slot_unavailable" });
+      const month = await shop.monthAvailability("2026-12", 1, nineAmTokyo);
+      expect(month.find((d) => d.date === "2026-12-02")?.status).toBe("closed");
+    });
   });
 
   describe("confirmBooking", () => {

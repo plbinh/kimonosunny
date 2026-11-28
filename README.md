@@ -52,6 +52,45 @@ Thêm bảng hay cột: tạo file mới bằng `npx wrangler d1 migrations crea
 
 Xem dữ liệu: `npx wrangler d1 execute kimonosunny --remote --command "SELECT reference, status, date, time FROM bookings ORDER BY created_at DESC LIMIT 20"`.
 
+## Trang quản trị (/admin)
+
+Giao diện tiếng Việt cho tiệm: lịch trong ngày theo khung giờ, tìm lịch hẹn, ghi nhận khách đến / hoàn tất (thu phần còn lại) / không đến, đổi giờ, huỷ và hoàn cọc theo chính sách 3 ngày, ghi chú nội bộ, nhật ký thao tác, lịch tháng, chỉnh sức chứa từng ngày/khung giờ, tạo lịch hẹn cho khách gọi điện hoặc đến thẳng. Huỷ/hoàn cọc và chỉnh sức chứa chỉ dành cho chủ tiệm.
+
+Trên máy (`npm run dev`, `npm run preview`) mở `http://localhost:3000/admin` (hoặc cổng bạn chạy) là vào thẳng với quyền chủ tiệm khi chưa cấu hình Access. Trên tên miền thật, chưa cấu hình Access thì không ai vào được.
+
+### Bật đăng nhập bằng Cloudflare Access
+
+1. Cloudflare dashboard → **Zero Trust** (gói Free) → chọn tên team, ví dụ `sunny` → team domain là `https://sunny.cloudflareaccess.com`.
+2. **Access → Applications → Add an application → Self-hosted**: domain `kimonosunny.phlybi.io.vn`, path `admin`. Phần đăng nhập để mặc định **One-time PIN** (mã gửi qua email).
+3. Tạo policy **Allow**, Include → *Emails*: email của chủ tiệm và nhân viên.
+4. Mở application vừa tạo, chép **Application Audience (AUD) Tag**.
+5. Khai báo cho Worker:
+
+```bash
+npx wrangler secret put ACCESS_TEAM_DOMAIN   # https://sunny.cloudflareaccess.com
+npx wrangler secret put ACCESS_AUD           # AUD tag ở bước 4
+npx wrangler secret put ADMIN_OWNER_EMAILS   # email chủ tiệm, cách nhau bằng dấu phẩy; người còn lại là nhân viên
+```
+
+Worker vẫn tự kiểm tra token của Access trên mọi trang và thao tác, nên gọi thẳng vào Worker (ví dụ địa chỉ workers.dev) cũng không vào được.
+
+### Email
+
+Email xác nhận (khi khách trả cọc hoặc khi tạo lịch tại tiệm) và email nhắc lịch (9:00 sáng giờ Nhật, cho khách ngày mai) gửi bằng đúng ngôn ngữ khách đã đặt; tiệm nhận email báo lịch mới bằng tiếng Việt. Chưa có key thì chạy demo: chỉ ghi log, không gửi.
+
+```bash
+npx wrangler secret put RESEND_API_KEY   # resend.com, sau khi xác thực tên miền gửi
+npx wrangler secret put EMAIL_FROM       # ví dụ: Sunny Kimono <booking@kimono-rentals.com>
+npx wrangler secret put SHOP_EMAIL       # hộp thư nhận báo lịch mới
+npx wrangler secret put CRON_SECRET      # chuỗi ngẫu nhiên bất kỳ, để Cron Trigger gọi /api/cron/reminders
+```
+
+Cron Trigger khai báo ở `triggers.crons` trong `wrangler.jsonc`; Worker chạy qua `custom-worker.ts` để có hàm `scheduled`. Trong trang admin cũng có nút gửi nhắc lịch ngay.
+
+### Dữ liệu giả lập
+
+Lịch online chỉ tính đặt chỗ thật và sức chứa trong admin. Muốn lịch trông kín để demo, đặt `DEMO_BUSY_SLOTS=1` (biến `vars` trong `wrangler.jsonc` hoặc `.env.local`).
+
 ## Ngôn ngữ
 
 Trang có 5 ngôn ngữ: tiếng Anh (`/en`), Nhật (`/ja`), Hàn (`/ko`), Trung giản thể (`/zh-hans`) và Trung phồn thể (`/zh-hant`, dùng cho Đài Loan và Hồng Kông). Vào `/` hoặc `/book` sẽ được chuyển sang ngôn ngữ khách đã chọn trước đó (cookie `NEXT_LOCALE`), nếu chưa chọn thì theo ngôn ngữ trình duyệt, mặc định là tiếng Anh. Phần chuyển hướng nằm trong `redirects()` của `next.config.ts`, nên các trang vẫn được dựng sẵn và không cần proxy trên Cloudflare.
@@ -66,6 +105,6 @@ Toàn bộ chữ nằm trong `src/i18n/dictionaries/` (`en.ts` là bản gốc).
 
 ## Giới hạn hiện tại
 
-- Mức "đã có khách" của từng khung giờ vẫn cộng thêm số liệu giả lập (`mockBookedGuests` trong `src/lib/booking/availability.ts`) để lịch trông giống thật; khi có trang admin quản lý sức chứa thật thì bỏ phần này.
+- Hoàn cọc qua Stripe và PayPal đã viết theo API của hai bên nhưng chưa chạy thử với key thật (hiện chỉ chạy ở chế độ demo).
 - `cacheComponents` của Next.js đang tắt trong `next.config.ts` vì chưa chạy được trên Cloudflare Workers (request bị treo).
 - Ảnh `next/image` được phục vụ nguyên bản, không resize (chưa gắn binding Cloudflare Images).

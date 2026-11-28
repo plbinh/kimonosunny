@@ -4,6 +4,9 @@ export type Payment = NonNullable<Booking["payment"]>;
 
 export type InsertResult = "inserted" | "full" | "duplicate";
 
+/** Guests the shop can take: per "date time" or "date *" rules, else the default, else the built-in number. */
+export type CapacityRules = { defaultCapacity: number | null; rules: Map<string, number> };
+
 /**
  * Where bookings are kept. Every write that takes places in a slot checks the slot and writes in one
  * step, so two guests booking at the same moment can never push a slot past `limit`.
@@ -19,12 +22,16 @@ export type BookingStore = {
   renewHoldIfFits(id: string, holdExpiresAt: string, limit: number, now: Date): Promise<boolean>;
   /** Confirms a pending booking if it still holds its places, or its slot still fits it. */
   confirmIfFits(id: string, payment: Payment, limit: number, now: Date): Promise<boolean>;
+  /** Capacity the shop set for dates from `from` to `to`. */
+  capacity(from: string, to: string): Promise<CapacityRules>;
 };
 
 export const slotKey = (date: string, time: string) => `${date} ${time}`;
 
+/** A booking takes places unless it was cancelled, or is pending past its hold. */
 export const isHolding = (booking: Booking, now: Date) =>
-  booking.status === "confirmed" || new Date(booking.holdExpiresAt).getTime() > now.getTime();
+  booking.status !== "cancelled" &&
+  (booking.status !== "pending" || new Date(booking.holdExpiresAt).getTime() > now.getTime());
 
 /**
  * Keeps bookings in this process only. Used when no database is bound (plain `next dev` or `next start`):
@@ -76,6 +83,10 @@ export function createBookingStore(): BookingStore {
       if (!isHolding(booking, now) && !fits(booking, limit, now)) return false;
       bookings.set(id, { ...booking, status: "confirmed", payment: { ...payment } });
       return true;
+    },
+
+    async capacity() {
+      return { defaultCapacity: null, rules: new Map() };
     },
   };
 }

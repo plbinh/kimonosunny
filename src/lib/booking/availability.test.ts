@@ -28,6 +28,20 @@ describe("getDayAvailability", () => {
     expect(byTime["11:00"]).toMatchObject({ available: true, remaining: 8 });
   });
 
+  it("uses the capacity the shop set for a day or a single slot", () => {
+    const capacity = (_date: string, time: string) => (time === "13:00" ? 0 : time === "14:00" ? 3 : 8);
+    const day = getDayAvailability({ date: "2026-12-02", guests: 4, now: nineAmTokyo, booked: none, capacity });
+    const byTime = Object.fromEntries(day.slots.map((s) => [s.time, s]));
+    expect(byTime["13:00"]).toMatchObject({ available: false, reason: "closed", remaining: 0 });
+    expect(byTime["14:00"]).toMatchObject({ available: false, reason: "full", remaining: 3 });
+    expect(byTime["15:00"]).toMatchObject({ available: true, remaining: 8 });
+  });
+
+  it("closes a day whose every slot has no capacity", () => {
+    const day = getDayAvailability({ date: "2026-12-02", guests: 1, now: nineAmTokyo, booked: none, capacity: () => 0 });
+    expect(day).toMatchObject({ status: "closed", slots: [] });
+  });
+
   it("needs enough remaining places for the whole group", () => {
     const booked = (_date: string, time: string) => (time === "13:00" ? 6 : 0);
     const day = getDayAvailability({ date: "2026-12-02", guests: 3, now: nineAmTokyo, booked });

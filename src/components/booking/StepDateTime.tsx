@@ -264,9 +264,9 @@ function SlotPicker({
                       <span className="block font-semibold tabular-nums">{slot.time}</span>
                       <span className={`block text-[0.7rem] ${selected ? "text-paper/70" : "text-ink-soft"}`}>
                         {!slot.available
-                          ? slot.reason === "past"
-                            ? text.slotClosed
-                            : text.slotFull
+                          ? slot.reason === "full"
+                            ? text.slotFull
+                            : text.slotClosed
                           : slot.remaining <= 3
                             ? f(text.slotLeft, { count: slot.remaining })
                             : text.slotOpen}

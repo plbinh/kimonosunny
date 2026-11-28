@@ -52,6 +52,7 @@ export function Confirmation() {
   if (!id) return <Problem message={text.missingId} />;
   if (!state) return <PanelLoading label={text.loading} />;
   if (state.error || !state.booking) return <Problem message={state.error ? catalog.error(state.error) : t.booking.errors.not_found} />;
+  if (state.booking.status === "cancelled") return <Problem message={text.cancelled} retry />;
   if (state.booking.status !== "confirmed") {
     return <Problem message={text.notPaid} retry />;
   }

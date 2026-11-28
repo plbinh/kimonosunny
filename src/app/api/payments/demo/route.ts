@@ -3,7 +3,7 @@ import { z } from "zod";
 import { errorResponse, readJson } from "@/lib/api";
 import { BookingError } from "@/lib/booking/errors";
 import { bookingIdSchema } from "@/lib/booking/schema";
-import { bookingService, toPublicBooking } from "@/lib/booking/server";
+import { announceConfirmed, bookingService, toPublicBooking } from "@/lib/booking/server";
 import { getPaymentClientConfig } from "@/lib/payments/config";
 
 const schema = bookingIdSchema.extend({
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       { provider: "demo", reference: `demo_${method}_${crypto.randomUUID().slice(0, 8)}`, amount: booking.quote.deposit, currency: "JPY" },
       new Date(),
     );
+    announceConfirmed(confirmed);
     return Response.json(toPublicBooking(confirmed));
   } catch (error) {
     return errorResponse(error);

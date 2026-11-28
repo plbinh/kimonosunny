@@ -239,6 +239,20 @@ const ko: Dictionary = {
     demo: "디자인 데모",
   },
 
+  email: {
+    confirmedSubject: "기모노 예약 {reference}이(가) 확정되었습니다",
+    reminderSubject: "내일 {time} 기모노 예약 안내 ({reference})",
+    greeting: "{name}님, 안녕하세요.",
+    confirmedIntro: "Sunny 기모노 렌탈을 예약해 주셔서 감사합니다. 예약금 결제가 완료되어 예약이 확정되었습니다.",
+    reminderIntro: "내일 아사쿠사에서 뵙기를 기다리고 있습니다. 예약 내용을 안내해 드립니다.",
+    details: "예약 내용",
+    depositPaid: "결제한 예약금",
+    address: "주소",
+    map: "지도",
+    policy: "방문 3일 전까지는 무료로 취소·변경하실 수 있습니다. 이 메일에 답장해 주세요.",
+    closing: "아사쿠사에서 뵙겠습니다.",
+  },
+
   booking: {
     header: {
       secure: "안전한 예약",
@@ -367,6 +381,7 @@ const ko: Dictionary = {
       loading: "예약 정보를 불러오는 중…",
       missingId: "이 링크에는 예약 번호가 없습니다.",
       notPaid: "이 예약의 예약금이 아직 확인되지 않아 예약이 확정되지 않았습니다.",
+      cancelled: "이 예약은 취소되었습니다. 궁금한 점은 매장으로 문의해 주세요.",
       problem: "문제가 발생했습니다",
       startAgain: "새로 예약하기",
       emailUs: "이메일로 문의",
