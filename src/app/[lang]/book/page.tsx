@@ -1,17 +1,18 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { BookingHeader } from "@/components/booking/BookingHeader";
 import { BookingWizard } from "@/components/booking/BookingWizard";
 import { PanelLoading } from "@/components/booking/PaymentParts";
+import { getDictionary } from "@/i18n/dictionaries/load";
+import { pageMetadata, resolveLocale } from "@/i18n/metadata";
 import { getPaymentClientConfig } from "@/lib/payments/config";
 
-export const metadata: Metadata = {
-  title: "Book your visit — Sunny Kimono Rental",
-  description: "Choose your kimono plan, pick a time and pay a deposit to confirm your visit.",
-};
+export function generateMetadata({ params }: PageProps<"/[lang]/book">) {
+  return pageMetadata(params, "/book", (meta) => ({ title: meta.bookTitle, description: meta.bookDescription }));
+}
 
-export default function BookPage() {
+export default async function BookPage({ params }: PageProps<"/[lang]/book">) {
+  const { booking } = await getDictionary(await resolveLocale(params));
   const payments = getPaymentClientConfig();
   return (
     <>
@@ -20,7 +21,7 @@ export default function BookPage() {
         <Suspense
           fallback={
             <div className="mx-auto max-w-[1280px] px-5 pt-32 md:px-10">
-              <PanelLoading label="Loading booking…" />
+              <PanelLoading label={booking.loading} />
             </div>
           }
         >

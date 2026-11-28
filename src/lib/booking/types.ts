@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/config";
+
 export type Selection = {
   items: { planId: string; quantity: number }[];
   photoshootId?: string | null;
@@ -34,6 +36,8 @@ export type BookingRequest = Selection & {
   date: string;
   time: string;
   contact: Contact;
+  /** Language the guest booked in. Defaults to English. */
+  locale?: Locale;
 };
 
 export type PaymentProvider = "stripe" | "paypal" | "demo";
@@ -56,6 +60,7 @@ export type Booking = {
   guests: number;
   quote: Quote;
   contact: Contact;
+  locale: Locale;
   payment?: PaymentRecord & { paidAt: string };
 };
 

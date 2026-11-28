@@ -4,11 +4,15 @@ import Image from "next/image";
 import { useRef } from "react";
 
 import ctaImage from "@/assets/images/photo-cta.webp";
+import { Accent } from "@/components/Accent";
 import { BookButton } from "@/components/BookButton";
+import { Rich, useI18n } from "@/i18n/I18nProvider";
 import { gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/gsap";
+import { splitTextVars } from "@/lib/split";
 
 export function BookingCta() {
   const root = useRef<HTMLElement>(null);
+  const { locale, t } = useI18n();
 
   useGSAP(
     () => {
@@ -32,7 +36,7 @@ export function BookingCta() {
             scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: true },
           },
         );
-        const split = SplitText.create("[data-cta-title]", { type: "lines", mask: "lines" });
+        const split = SplitText.create("[data-cta-title]", { type: "lines", mask: "lines", ...splitTextVars(locale) });
         gsap.from(split.lines, {
           yPercent: 110,
           duration: 1.2,
@@ -51,7 +55,7 @@ export function BookingCta() {
       <div data-cta-frame className="sticky top-0 h-[100svh] overflow-hidden">
         <Image
           src={ctaImage}
-          alt="A couple in kimono in front of Sensō-ji"
+          alt={t.cta.imageAlt}
           fill
           placeholder="blur"
           sizes="100vw"
@@ -59,16 +63,18 @@ export function BookingCta() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-night/85 via-night/30 to-night/10" />
         <div className="absolute inset-x-0 bottom-0 mx-auto max-w-[1440px] px-5 pb-16 text-paper md:px-10 md:pb-24">
-          <p className="mb-6 font-jp text-sm tracking-[0.4em] text-gold-soft">ご予約</p>
+          <p className="mb-6 text-sm text-gold-soft">
+            <Accent className="tracking-[0.4em]">{t.cta.accent}</Accent>
+          </p>
           <h2
             data-cta-title
             className="max-w-4xl font-display text-[clamp(3rem,8vw,7.5rem)] leading-[0.92] font-medium tracking-[-0.03em]"
           >
-            Your Asakusa story <em className="text-gold-soft">starts here</em>
+            <Rich text={t.cta.title} em="text-gold-soft" />
           </h2>
           <div className="mt-10 flex flex-wrap items-center gap-6">
-            <BookButton variant="gold" label="Book your visit" />
-            <p className="text-sm text-paper/75">Open every day, 9am – 6pm. Online booking takes about a minute.</p>
+            <BookButton variant="gold" label={t.cta.book} />
+            <p className="text-sm text-paper/75">{t.cta.note}</p>
           </div>
         </div>
       </div>

@@ -2,8 +2,11 @@
 
 import Image from "next/image";
 
-import { formatPlanPrice, formatYen, photoshoots, pricedPlans } from "@/data/pricing";
-import { planGroups, planImages } from "@/data/site";
+import { Accent } from "@/components/Accent";
+import { formatYen, photoshoots } from "@/data/pricing";
+import { planGroups } from "@/data/site";
+import { useCatalog } from "@/i18n/catalog";
+import { useI18n } from "@/i18n/I18nProvider";
 import { bookingConfig } from "@/lib/booking/config";
 
 type Props = {
@@ -16,6 +19,8 @@ type Props = {
 };
 
 export function StepPlans({ quantities, photoshootId, guests, isBookable, onQuantity, onPhotoshoot }: Props) {
+  const { t, f } = useI18n();
+  const catalog = useCatalog();
   const full = guests >= bookingConfig.maxGuests;
 
   return (
@@ -23,18 +28,18 @@ export function StepPlans({ quantities, photoshootId, guests, isBookable, onQuan
       <section aria-labelledby="plans-heading">
         <StepTitle
           id="plans-heading"
-          title="Who is coming?"
-          intro={`Choose a plan for each guest, up to ${bookingConfig.maxGuests} people. You pick the exact kimono in store.`}
+          title={t.booking.plans.title}
+          intro={f(t.booking.plans.intro, { max: bookingConfig.maxGuests })}
         />
         <div className="mt-8 space-y-10">
           {planGroups.map((group) => (
             <div key={group.id}>
               <p className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-ink-soft">
-                {group.label} <span className="font-jp tracking-[0.2em]">{group.labelJa}</span>
+                {t.plans.groups[group.id].label} <Accent>{t.plans.groups[group.id].accent}</Accent>
               </p>
               <ul className="grid gap-3">
                 {group.plans.map((plan) => {
-                  const priced = pricedPlans.find((p) => p.id === plan.id)!;
+                  const text = catalog.plan(plan.id);
                   const qty = quantities[plan.id] ?? 0;
                   const bookable = isBookable(plan.id);
                   return (
@@ -46,19 +51,23 @@ export function StepPlans({ quantities, photoshootId, guests, isBookable, onQuan
                       }`}
                     >
                       <div className="relative size-16 shrink-0 overflow-hidden rounded-xl sm:size-20">
-                        <Image src={planImages[plan.id]} alt="" fill sizes="80px" className="object-cover" />
+                        <Image src={plan.image} alt="" fill sizes="80px" className="object-cover" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="font-display text-xl leading-tight sm:text-2xl">{plan.name}</p>
+                        <p className="font-display text-xl leading-tight sm:text-2xl">{text.name}</p>
                         <p className="mt-1 text-sm text-ink-soft">
-                          {formatPlanPrice(priced)}
-                          {bookable
-                            ? plan.note && <span className="block text-xs sm:ml-2 sm:inline">{plan.note}</span>
-                            : <span className="block text-xs text-vermilion sm:ml-2 sm:inline">Bookable from June</span>}
+                          {catalog.price(plan)}
+                          {bookable ? (
+                            text.note && <span className="block text-xs sm:ml-2 sm:inline">{text.note}</span>
+                          ) : (
+                            <span className="block text-xs text-vermilion sm:ml-2 sm:inline">
+                              {t.booking.plans.bookableFromJune}
+                            </span>
+                          )}
                         </p>
                       </div>
                       <Stepper
-                        label={plan.name}
+                        name={text.name}
                         value={qty}
                         canAdd={!full && bookable}
                         onChange={(next) => onQuantity(plan.id, next)}
@@ -72,7 +81,7 @@ export function StepPlans({ quantities, photoshootId, guests, isBookable, onQuan
         </div>
         {full && (
           <p role="status" className="mt-4 text-sm text-vermilion">
-            Online booking is for up to {bookingConfig.maxGuests} guests. For larger groups, please email us.
+            {f(t.booking.plans.tooMany, { max: bookingConfig.maxGuests })}
           </p>
         )}
       </section>
@@ -80,8 +89,8 @@ export function StepPlans({ quantities, photoshootId, guests, isBookable, onQuan
       <section aria-labelledby="photo-heading">
         <StepTitle
           id="photo-heading"
-          title="Add a photoshoot?"
-          intro="A professional photographer around Sensō-ji. Optional, and you get every original photo."
+          title={t.booking.plans.photoTitle}
+          intro={t.booking.plans.photoIntro}
         />
         <div role="radiogroup" aria-labelledby="photo-heading" className="mt-6 grid gap-3 sm:grid-cols-2">
           {[null, ...photoshoots].map((shoot) => {
@@ -97,8 +106,12 @@ export function StepPlans({ quantities, photoshootId, guests, isBookable, onQuan
                 className="flex items-center justify-between gap-4 rounded-2xl border border-line px-5 py-4 text-left transition-colors duration-300 hover:border-ink aria-checked:border-ink aria-checked:bg-ink aria-checked:text-paper"
               >
                 <span>
-                  <span className="block font-display text-xl">{shoot ? shoot.name : "No photoshoot"}</span>
-                  <span className="text-xs opacity-70">{shoot ? shoot.guests : "Kimono rental only"}</span>
+                  <span className="block font-display text-xl">
+                    {shoot ? catalog.photoshootName(shoot.id) : t.booking.plans.noPhoto}
+                  </span>
+                  <span className="text-xs opacity-70">
+                    {shoot ? f(t.photoshoot.guests, { min: 1, max: shoot.maxGuests }) : t.booking.plans.rentalOnly}
+                  </span>
                 </span>
                 <span className="font-semibold">{shoot ? formatYen(shoot.price) : "—"}</span>
               </button>
@@ -122,27 +135,28 @@ export function StepTitle({ id, title, intro }: { id?: string; title: string; in
 }
 
 function Stepper({
-  label,
+  name,
   value,
   canAdd,
   onChange,
 }: {
-  label: string;
+  name: string;
   value: number;
   canAdd: boolean;
   onChange: (value: number) => void;
 }) {
+  const { t, f } = useI18n();
   const button =
     "flex size-10 items-center justify-center rounded-full border border-line text-lg transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line";
   return (
-    <div className="flex shrink-0 items-center gap-2" role="group" aria-label={`${label} guests`}>
-      <button type="button" className={button} disabled={value === 0} onClick={() => onChange(value - 1)} aria-label={`Remove one ${label}`}>
+    <div className="flex shrink-0 items-center gap-2" role="group" aria-label={f(t.booking.plans.stepperLabel, { name })}>
+      <button type="button" className={button} disabled={value === 0} onClick={() => onChange(value - 1)} aria-label={f(t.booking.plans.remove, { name })}>
         −
       </button>
       <span aria-live="polite" className="w-6 text-center font-semibold tabular-nums">
         {value}
       </span>
-      <button type="button" className={button} disabled={!canAdd} onClick={() => onChange(value + 1)} aria-label={`Add one ${label}`}>
+      <button type="button" className={button} disabled={!canAdd} onClick={() => onChange(value + 1)} aria-label={f(t.booking.plans.add, { name })}>
         +
       </button>
     </div>

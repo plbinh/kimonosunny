@@ -12,8 +12,9 @@
   --color-night: #15120f;
   --color-night-2: #211c17;
 
-  --font-display: var(--font-cormorant), "Times New Roman", serif;
-  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  /* Latin fonts first; Japanese characters fall through to the Noto fonts (mincho for display, gothic for text). */
+  --font-display: var(--font-cormorant), var(--font-noto-serif-jp), "Hiragino Mincho ProN", "Times New Roman", serif;
+  --font-sans: var(--font-manrope), var(--font-noto-sans-jp), "Hiragino Sans", system-ui, sans-serif;
   --font-jp: var(--font-noto-serif-jp), "Hiragino Mincho ProN", serif;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -49,14 +50,57 @@ body {
   color: var(--color-paper);
 }
 
-.js [data-hero-reveal] {
-  visibility: hidden;
+/* Hidden until GSAP plays the intro; only when scripts run and motion is welcome. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-hero-reveal] {
+    visibility: hidden;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .js [data-hero-reveal] {
-    visibility: visible;
-  }
+/*
+ * Japanese pages. Cormorant has a small x-height, so Japanese glyphs at the same size look about
+ * 40% larger and need more line height. Faux italics are dropped: the highlight colour stays.
+ */
+:lang(ja) {
+  line-break: strict;
+}
+
+:lang(ja) p {
+  text-wrap: pretty;
+}
+
+:lang(ja) :is(h1, h2, h3, [data-statement]) {
+  word-break: auto-phrase;
+  letter-spacing: 0.02em;
+}
+
+:lang(ja) :is(em, .italic) {
+  font-style: normal;
+}
+
+:lang(ja) [data-hero-title] {
+  font-size: clamp(2.4rem, 5.6vw, 5.2rem);
+  line-height: 1.2;
+}
+
+:lang(ja) [data-title] {
+  font-size: clamp(2rem, 3.9vw, 3.4rem);
+  line-height: 1.3;
+}
+
+:lang(ja) [data-statement] {
+  font-size: clamp(1.45rem, 2.9vw, 2.6rem);
+  line-height: 1.6;
+}
+
+:lang(ja) [data-cta-title] {
+  font-size: clamp(2.2rem, 5vw, 4.6rem);
+  line-height: 1.25;
+}
+
+:lang(ja) h1.font-display,
+:lang(ja) h2.font-display {
+  line-height: 1.3;
 }
 
 .arch {

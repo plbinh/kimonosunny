@@ -4,12 +4,14 @@ import Image from "next/image";
 import { useRef } from "react";
 
 import { SectionHeading } from "@/components/SectionHeading";
-import { hairLooks } from "@/data/site";
+import { hairImages } from "@/data/site";
+import { Rich, useI18n } from "@/i18n/I18nProvider";
 import { DESKTOP, gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
 export function HairStyling() {
   const root = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const { t, f } = useI18n();
 
   useGSAP(
     () => {
@@ -68,28 +70,22 @@ export function HairStyling() {
         <div className="w-[85vw] shrink-0 snap-start sm:w-[60vw] lg:w-[38vw] lg:pr-16">
           <SectionHeading
             tone="dark"
-            eyebrow="Hair styling"
-            eyebrowJa="ヘアセット"
-            title={
-              <>
-                Salon-quality hair,
-                <br />
-                <em className="text-gold-soft">on the house</em>
-              </>
-            }
-            intro="Every ladies' plan includes a professional hairstyle. Add as many flowers, pearls and ornaments as you like to match your kimono."
+            eyebrow={t.hair.eyebrow}
+            accent={t.hair.eyebrowAccent}
+            title={<Rich text={t.hair.title} em="text-gold-soft" />}
+            intro={t.hair.intro}
           />
         </div>
-        {hairLooks.map((look, i) => (
+        {hairImages.map((image, i) => (
           <figure
-            key={look.label}
+            key={image.src}
             data-look
             className={`relative w-[70vw] shrink-0 snap-start sm:w-[42vw] lg:w-[24vw] ${i % 2 ? "lg:mt-32" : "lg:-mt-24"}`}
           >
             <div className="relative aspect-[3/4] overflow-hidden rounded-[1.5rem]">
               <Image
-                src={look.image}
-                alt={`${look.label} hairstyle`}
+                src={image}
+                alt={f(t.hair.imageAlt, { name: t.hair.looks[i] })}
                 fill
                 placeholder="blur"
                 sizes="(min-width: 1024px) 24vw, 70vw"
@@ -97,7 +93,7 @@ export function HairStyling() {
               />
             </div>
             <figcaption className="mt-4 flex items-baseline justify-between text-sm text-paper/70">
-              <span className="font-display text-2xl text-paper">{look.label}</span>
+              <span className="font-display text-2xl text-paper">{t.hair.looks[i]}</span>
               <span>0{i + 1}</span>
             </figcaption>
           </figure>

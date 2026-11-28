@@ -38,6 +38,16 @@ Không có key thì Stripe và PayPal chạy chế độ demo, không trừ ti�
 - Trên máy: chép `.env.example` thành `.env.local` (cho `npm run dev`) hoặc `.dev.vars` (cho `npm run preview`) rồi điền key.
 - Trên Cloudflare: `npx wrangler secret put STRIPE_SECRET_KEY` (tương tự cho `STRIPE_PUBLISHABLE_KEY`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`); `PAYPAL_ENVIRONMENT` đặt ở `vars` trong `wrangler.jsonc`.
 
+## Ngôn ngữ
+
+Trang có tiếng Anh (`/en`) và tiếng Nhật (`/ja`). Vào `/` hoặc `/book` sẽ được chuyển sang ngôn ngữ khách đã chọn trước đó (cookie `NEXT_LOCALE`), nếu chưa chọn thì theo ngôn ngữ trình duyệt, mặc định là tiếng Anh. Phần chuyển hướng nằm trong `redirects()` của `next.config.ts`, nên các trang vẫn được dựng sẵn và không cần proxy trên Cloudflare.
+
+Toàn bộ chữ nằm trong `src/i18n/dictionaries/` (`en.ts` là bản gốc). Thêm một ngôn ngữ:
+
+1. Tạo `src/i18n/dictionaries/<mã>.ts`, khai báo kiểu `Dictionary`; TypeScript sẽ báo chỗ còn thiếu.
+2. Thêm mã vào `locales`, `localeSettings` (`src/i18n/config.ts`) và `dictionaries/load.ts`.
+3. Chạy `npm test`: test sẽ báo nếu bản dịch thiếu chữ hoặc làm mất chỗ chèn như `{count}`.
+
 ## Giới hạn hiện tại
 
 - Đặt chỗ lưu trong bộ nhớ của Worker (`src/lib/booking/store.ts`), không có cơ sở dữ liệu: dữ liệu mất khi Worker khởi động lại, và các bản Worker ở những nơi khác nhau không thấy đặt chỗ của nhau. Chỉ dùng làm demo; muốn dùng thật thì chuyển store sang D1 hoặc KV.

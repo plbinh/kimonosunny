@@ -5,14 +5,17 @@ import { useEffect, useRef, useState } from "react";
 
 import logo from "@/assets/images/logo.webp";
 import { BookButton } from "@/components/BookButton";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { scrollToTarget, useLenis } from "@/components/SmoothScroll";
 import { navLinks } from "@/data/site";
+import { useI18n } from "@/i18n/I18nProvider";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/gsap";
 
 export function Header() {
   const root = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const lenis = useLenis();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -71,18 +74,18 @@ export function Header() {
             type="button"
             onClick={() => go("#top")}
             className="flex items-center gap-3"
-            aria-label="Sunny Kimono Rental, back to top"
+            aria-label={t.common.backToTop}
           >
             <Image src={logo} alt="" className="h-11 w-auto" priority />
             <span className="hidden leading-tight sm:block">
               <span className="block font-display text-xl font-semibold tracking-wide">Sunny</span>
               <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-ink-soft">
-                Kimono Rental
+                {t.common.brandTagline}
               </span>
             </span>
           </button>
 
-          <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
+          <nav aria-label={t.common.mainNav} className="hidden items-center gap-8 lg:flex">
             {navLinks.map((link) => (
               <a
                 key={link.href}
@@ -93,13 +96,14 @@ export function Header() {
                 }}
                 className="group relative text-sm font-medium"
               >
-                {link.label}
+                {t.nav[link.key]}
                 <span className="absolute -bottom-1 left-0 h-px w-full origin-right scale-x-0 bg-current transition-transform duration-500 ease-out-expo group-hover:origin-left group-hover:scale-x-100" />
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageSwitcher />
             <BookButton className="hidden !px-5 !py-2.5 sm:inline-flex" />
             <button
               type="button"
@@ -108,7 +112,7 @@ export function Header() {
               aria-controls="mobile-menu"
               className="relative z-50 flex size-11 items-center justify-center rounded-full border border-ink/15 lg:hidden"
             >
-              <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+              <span className="sr-only">{open ? t.common.closeMenu : t.common.openMenu}</span>
               <span className="relative block h-3 w-5">
                 <span
                   className={`absolute left-0 block h-px w-5 bg-current transition-transform duration-500 ${
@@ -132,7 +136,7 @@ export function Header() {
           id="mobile-menu"
           className="fixed inset-0 z-40 flex flex-col justify-between bg-paper px-6 pt-28 pb-10 lg:hidden"
         >
-          <nav aria-label="Mobile" className="flex flex-col gap-2">
+          <nav aria-label={t.common.mobileNav} className="flex flex-col gap-2">
             {navLinks.map((link, i) => (
               <div key={link.href} className="overflow-hidden">
                 <a
@@ -145,13 +149,13 @@ export function Header() {
                   className="flex items-baseline gap-4 py-1 font-display text-5xl"
                 >
                   <span className="font-sans text-xs text-ink-soft">0{i + 1}</span>
-                  {link.label}
+                  {t.nav[link.key]}
                 </a>
               </div>
             ))}
           </nav>
           <div data-menu-item>
-            <BookButton className="w-full justify-center" label="Book your kimono" />
+            <BookButton className="w-full justify-center" label={t.common.bookYourKimono} />
           </div>
         </div>
       )}

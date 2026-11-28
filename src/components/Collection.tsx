@@ -3,13 +3,21 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Accent } from "@/components/Accent";
 import { BookButton } from "@/components/BookButton";
 import { SectionHeading } from "@/components/SectionHeading";
 import { useLenis } from "@/components/SmoothScroll";
-import { designCountLabel, kimonoCategories, type KimonoCategory, type KimonoItem } from "@/data/kimono";
+import {
+  designCountRounded,
+  kimonoCategories,
+  kimonoName,
+  type KimonoCategory,
+  type KimonoItem,
+} from "@/data/kimono";
+import { Rich, useI18n } from "@/i18n/I18nProvider";
 import { Flip, gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
-const planForCategory: Record<string, string> = {
+const planForCategory: Partial<Record<KimonoCategory["id"], string>> = {
   furisode: "furisode",
   homongi: "homongi",
   lace: "lace",
@@ -43,6 +51,11 @@ export function Collection() {
   const [chip, setChip] = useState(ALL);
   const [filter, setFilter] = useState(ALL);
   const [selected, setSelected] = useState<Entry | null>(null);
+  const { t, f } = useI18n();
+  const chips = [
+    { id: ALL, ...t.collection.all },
+    ...kimonoCategories.map((c) => ({ id: c.id, ...t.collection.categories[c.id] })),
+  ];
   const closeLightbox = useCallback(() => setSelected(null), []);
 
   const visible = useMemo(
@@ -132,22 +145,16 @@ export function Collection() {
     <section ref={root} id="collection" className="mx-auto max-w-[1440px] px-5 py-28 md:px-10 md:py-40">
       <div className="flex flex-col justify-between gap-10 lg:flex-row lg:items-end">
         <SectionHeading
-          eyebrow="Kimono collection"
-          eyebrowJa="着物コレクション"
-          title={
-            <>
-              {designCountLabel} designs,
-              <br />
-              <em className="text-vermilion">one perfect for you</em>
-            </>
-          }
-          intro="A few favourites from each style. We add new designs every season, so there is always more to discover in store."
+          eyebrow={t.collection.eyebrow}
+          accent={t.collection.eyebrowAccent}
+          title={<Rich text={f(t.collection.title, { count: designCountRounded })} em="text-vermilion" />}
+          intro={t.collection.intro}
         />
       </div>
 
       <div className="no-scrollbar -mx-5 mt-14 overflow-x-auto px-5 md:mx-0 md:px-0">
-        <div role="group" aria-label="Filter by style" className="flex w-max gap-2">
-          {[{ id: ALL, name: "All styles", nameJa: "すべて" }, ...kimonoCategories].map((c) => {
+        <div role="group" aria-label={t.collection.filterLabel} className="flex w-max gap-2">
+          {chips.map((c) => {
             const isActive = c.id === chip;
             return (
               <button
@@ -163,7 +170,10 @@ export function Collection() {
                   <span data-chip-pill data-flip-id="chip-pill" className="absolute inset-0 rounded-full bg-ink" />
                 )}
                 <span className="relative">
-                  {c.name} <span className="font-jp text-xs opacity-60">{c.nameJa}</span>
+                  {c.name}{" "}
+                  <Accent spaced={false} className="text-xs opacity-60">
+                    {c.accent}
+                  </Accent>
                 </span>
               </button>
             );
@@ -172,39 +182,44 @@ export function Collection() {
       </div>
 
       <ul data-grid className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-        {entries.map((entry) => (
-          <li
-            key={entry.key}
-            data-item
-            className={visible.has(entry.key) ? "" : "hidden"}
-          >
-            <button
-              type="button"
-              onClick={() => setSelected(entry)}
-              className="group block w-full text-left"
-              aria-label={`View ${entry.name}`}
+        {entries.map((entry) => {
+          const name = kimonoName(t.collection.series, entry);
+          return (
+            <li
+              key={entry.key}
+              data-item
+              className={visible.has(entry.key) ? "" : "hidden"}
             >
-              <span className="relative block aspect-[3/4] overflow-hidden rounded-[1.25rem] bg-paper-2">
-                <Image
-                  src={entry.image}
-                  alt=""
-                  fill
-                  placeholder="blur"
-                  sizes="(min-width: 1024px) 22vw, (min-width: 768px) 30vw, 45vw"
-                  className="object-cover transition-transform duration-[1.2s] ease-out-expo group-hover:scale-110"
-                />
-                <span className="absolute inset-0 bg-gradient-to-t from-night/60 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                <span className="absolute right-4 bottom-4 left-4 translate-y-3 text-sm font-semibold text-paper opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
-                  View details →
+              <button
+                type="button"
+                onClick={() => setSelected(entry)}
+                className="group block w-full text-left"
+                aria-label={f(t.collection.view, { name })}
+              >
+                <span className="relative block aspect-[3/4] overflow-hidden rounded-[1.25rem] bg-paper-2">
+                  <Image
+                    src={entry.image}
+                    alt=""
+                    fill
+                    placeholder="blur"
+                    sizes="(min-width: 1024px) 22vw, (min-width: 768px) 30vw, 45vw"
+                    className="object-cover transition-transform duration-[1.2s] ease-out-expo group-hover:scale-110"
+                  />
+                  <span className="absolute inset-0 bg-gradient-to-t from-night/60 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                  <span className="absolute right-4 bottom-4 left-4 translate-y-3 text-sm font-semibold text-paper opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+                    {t.collection.viewDetails}
+                  </span>
                 </span>
-              </span>
-              <span className="mt-3 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
-                <span className="font-display text-lg leading-tight sm:text-xl">{entry.name}</span>
-                <span className="font-jp text-xs whitespace-nowrap text-ink-soft">{entry.category.nameJa}</span>
-              </span>
-            </button>
-          </li>
-        ))}
+                <span className="mt-3 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+                  <span className="font-display text-lg leading-tight sm:text-xl">{name}</span>
+                  <Accent spaced={false} className="text-xs whitespace-nowrap text-ink-soft">
+                    {t.collection.categories[entry.category.id].accent}
+                  </Accent>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       <Lightbox entry={selected} onClose={closeLightbox} />
@@ -216,6 +231,7 @@ function Lightbox({ entry, onClose }: { entry: Entry | null; onClose: () => void
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const lenis = useLenis();
+  const { locale, t, f } = useI18n();
 
   useEffect(() => {
     if (!entry) return;
@@ -248,20 +264,23 @@ function Lightbox({ entry, onClose }: { entry: Entry | null; onClose: () => void
   );
 
   if (!entry) return null;
+  const name = kimonoName(t.collection.series, entry);
+  const category = t.collection.categories[entry.category.id];
+  const plan = planForCategory[entry.category.id];
 
   return (
     <div
       ref={panel}
       role="dialog"
       aria-modal="true"
-      aria-label={entry.name}
+      aria-label={name}
       className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-6"
       data-lenis-prevent
     >
       <button
         type="button"
         data-backdrop
-        aria-label="Close"
+        aria-label={t.collection.close}
         tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 bg-night/70 backdrop-blur-sm"
@@ -271,29 +290,25 @@ function Lightbox({ entry, onClose }: { entry: Entry | null; onClose: () => void
         className="relative grid max-h-[92svh] w-full max-w-4xl overflow-auto rounded-t-[2rem] bg-paper sm:grid-cols-2 sm:rounded-[2rem]"
       >
         <div data-sheet-image className="relative aspect-[3/4] sm:aspect-auto sm:min-h-[560px]">
-          <Image src={entry.image} alt={entry.name} fill sizes="(min-width: 640px) 448px, 100vw" className="object-cover" />
+          <Image src={entry.image} alt={name} fill sizes="(min-width: 640px) 448px, 100vw" className="object-cover" />
         </div>
         <div className="flex flex-col justify-between gap-10 p-8 sm:p-10">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-vermilion">
-              {entry.category.name} <span className="font-jp tracking-[0.2em]">{entry.category.nameJa}</span>
+              {category.name} <Accent>{category.accent}</Accent>
             </p>
-            <h3 className="mt-4 font-display text-5xl font-medium">{entry.name}</h3>
+            <h3 className="mt-4 font-display text-5xl font-medium">{name}</h3>
             <p className="mt-5 leading-relaxed text-ink-soft">
-              Fitted by our staff with a matching obi, accessories and a hairstyle chosen for this look. Tell us the
-              design name when you arrive and we will have it ready.
+              {t.collection.lightboxBody}
             </p>
             <p className="mt-4 text-sm text-ink-soft">
-              {entry.category.total} {entry.category.name.toLowerCase()} designs in store.
+              {f(t.collection.inStore, { count: entry.category.total, category: category.name.toLocaleLowerCase(locale) })}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <BookButton
-              label="Book this look"
-              href={`/book?${new URLSearchParams({
-                ...(planForCategory[entry.category.id] ? { plan: planForCategory[entry.category.id] } : {}),
-                look: entry.name,
-              })}`}
+              label={t.collection.bookLook}
+              href={`/book?${new URLSearchParams({ ...(plan ? { plan } : {}), look: name })}`}
             />
             <button
               ref={closeButton}
@@ -301,7 +316,7 @@ function Lightbox({ entry, onClose }: { entry: Entry | null; onClose: () => void
               onClick={onClose}
               className="rounded-full px-5 py-3.5 text-sm font-semibold underline decoration-line underline-offset-8 hover:decoration-ink"
             >
-              Close
+              {t.collection.close}
             </button>
           </div>
         </div>

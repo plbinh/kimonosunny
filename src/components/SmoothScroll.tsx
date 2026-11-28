@@ -3,6 +3,8 @@
 import Lenis from "lenis";
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
+import { useI18n } from "@/i18n/I18nProvider";
+import { clearScrollAnchor, readScrollAnchor, scrollAnchorTarget } from "@/i18n/switch";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
 const LenisContext = createContext<RefObject<Lenis | null>>({ current: null });
@@ -57,6 +59,22 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       lenis.current = null;
     };
   }, []);
+
+  // After a language switch, return to the section the visitor was reading.
+  const { locale } = useI18n();
+  useEffect(() => {
+    const anchor = readScrollAnchor();
+    if (!anchor) return;
+    const frame = requestAnimationFrame(() => {
+      clearScrollAnchor();
+      ScrollTrigger.refresh();
+      const target = scrollAnchorTarget(anchor);
+      if (target === null) return;
+      if (lenis.current) lenis.current.scrollTo(target, { immediate: true, force: true });
+      else window.scrollTo(0, target);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [locale]);
 
   return <LenisContext.Provider value={lenis}>{children}</LenisContext.Provider>;
 }

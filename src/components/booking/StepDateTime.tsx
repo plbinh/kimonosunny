@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 
+import { useCatalog } from "@/i18n/catalog";
+import { useI18n } from "@/i18n/I18nProvider";
 import { bookingConfig } from "@/lib/booking/config";
 import { addDays } from "@/lib/booking/time";
 import type { DayAvailability, DayStatus } from "@/lib/booking/types";
 
 import { bookingApi } from "./api";
-import { formatDateLong, formatMonth, mondayIndex, shiftMonth } from "./format";
+import { formatDateLong, formatMonth, mondayIndex, shiftMonth, weekdayLabels } from "./format";
 import { StepTitle } from "./StepPlans";
 
 type Props = {
@@ -23,13 +25,14 @@ type Props = {
 type Loaded<T> = { key: string; data?: T; error?: string };
 
 function useAvailability<T>(key: string | null, load: () => Promise<T>) {
+  const catalog = useCatalog();
   const [state, setState] = useState<Loaded<T> | null>(null);
   useEffect(() => {
     if (!key) return;
     let active = true;
     load()
       .then((data) => active && setState({ key, data }))
-      .catch((error: Error) => active && setState({ key, error: error.message }));
+      .catch((error: unknown) => active && setState({ key, error: catalog.error(error) }));
     return () => {
       active = false;
     };
@@ -39,9 +42,9 @@ function useAvailability<T>(key: string | null, load: () => Promise<T>) {
   return { data: current?.data, error: current?.error, loading: Boolean(key) && !current };
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 export function StepDateTime({ today, guests, date, time, allowedMonths, onDate, onTime }: Props) {
+  const { locale, t, f } = useI18n();
+  const text = t.booking.dateTime;
   const firstMonth = today.slice(0, 7);
   const lastMonth = addDays(today, bookingConfig.windowDays).slice(0, 7);
   const [month, setMonth] = useState(date?.slice(0, 7) ?? firstMonth);
@@ -56,44 +59,44 @@ export function StepDateTime({ today, guests, date, time, allowedMonths, onDate,
   return (
     <div className="space-y-10">
       <StepTitle
-        title="Pick a date and time"
-        intro={`Times are in Japan time. Each slot fits ${bookingConfig.slotCapacity} guests, and we hold your place for ${bookingConfig.holdMinutes} minutes while you pay.`}
+        title={text.title}
+        intro={f(text.intro, { capacity: bookingConfig.slotCapacity, hold: bookingConfig.holdMinutes })}
       />
 
       {allowedMonths && (
         <p className="rounded-2xl bg-paper-2 px-5 py-3 text-sm">
-          Yukata is only rented from June to September, so other months are closed for this booking.
+          {text.yukataOnly}
         </p>
       )}
 
       <div className="grid gap-10 xl:grid-cols-[1.1fr_1fr]">
-        <section aria-label="Choose a date">
+        <section aria-label={text.chooseDate}>
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
               onClick={() => setMonth(shiftMonth(month, -1))}
               disabled={month <= firstMonth}
               className="flex size-10 items-center justify-center rounded-full border border-line hover:border-ink disabled:opacity-30"
-              aria-label="Previous month"
+              aria-label={text.previousMonth}
             >
               ←
             </button>
             <p className="font-display text-2xl" aria-live="polite">
-              {formatMonth(month)}
+              {formatMonth(month, locale)}
             </p>
             <button
               type="button"
               onClick={() => setMonth(shiftMonth(month, 1))}
               disabled={month >= lastMonth}
               className="flex size-10 items-center justify-center rounded-full border border-line hover:border-ink disabled:opacity-30"
-              aria-label="Next month"
+              aria-label={text.nextMonth}
             >
               →
             </button>
           </div>
 
           <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-soft" aria-hidden>
-            {WEEKDAYS.map((d) => (
+            {weekdayLabels(locale).map((d) => (
               <span key={d} className="py-2">
                 {d}
               </span>
@@ -121,16 +124,16 @@ export function StepDateTime({ today, guests, date, time, allowedMonths, onDate,
           </div>
           {monthQuery.error && <p className="mt-3 text-sm text-vermilion">{monthQuery.error}</p>}
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-soft">
-            <Legend dot="bg-gold" label="Available" />
-            <Legend dot="bg-vermilion" label="Few times left" />
-            <Legend dot="bg-line" label="Full or closed" />
+            <Legend dot="bg-gold" label={text.legendAvailable} />
+            <Legend dot="bg-vermilion" label={text.legendFew} />
+            <Legend dot="bg-line" label={text.legendClosed} />
           </div>
         </section>
 
-        <section aria-label="Choose a time">
+        <section aria-label={text.chooseTime}>
           {!date ? (
             <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed border-line p-6 text-center text-ink-soft">
-              Choose a date to see the times.
+              {text.pickDateFirst}
             </div>
           ) : (
             <SlotPicker
@@ -164,9 +167,12 @@ function DayButton({
   today: boolean;
   onSelect: () => void;
 }) {
-  const label = `${formatDateLong(date)}, ${
-    open ? (status === "limited" ? "few times left" : "available") : status === "full" ? "fully booked" : "not available"
-  }`;
+  const { locale, t, f } = useI18n();
+  const text = t.booking.dateTime;
+  const label = f(text.dayLabel, {
+    date: formatDateLong(date, locale),
+    status: open ? (status === "limited" ? text.dayFew : text.dayAvailable) : status === "full" ? text.dayFull : text.dayClosed,
+  });
   return (
     <button
       type="button"
@@ -221,16 +227,16 @@ function SlotPicker({
   guests: number;
   onTime: (time: string) => void;
 }) {
+  const { locale, t, f, plural } = useI18n();
+  const text = t.booking.dateTime;
   const groups = [
-    { label: "Morning", slots: day?.slots.filter((s) => s.time < "12:00") ?? [] },
-    { label: "Afternoon", slots: day?.slots.filter((s) => s.time >= "12:00") ?? [] },
+    { label: text.morning, slots: day?.slots.filter((s) => s.time < "12:00") ?? [] },
+    { label: text.afternoon, slots: day?.slots.filter((s) => s.time >= "12:00") ?? [] },
   ];
   return (
     <div>
-      <p className="font-display text-2xl">{formatDateLong(date)}</p>
-      <p className="mt-1 text-sm text-ink-soft">
-        For {guests} {guests === 1 ? "guest" : "guests"}
-      </p>
+      <p className="font-display text-2xl">{formatDateLong(date, locale)}</p>
+      <p className="mt-1 text-sm text-ink-soft">{plural(text.forGuests, guests)}</p>
       {error && <p className="mt-4 text-sm text-vermilion">{error}</p>}
       <div className={`mt-6 space-y-6 transition-opacity ${loading ? "opacity-40" : ""}`}>
         {groups.map((group) =>
@@ -259,11 +265,11 @@ function SlotPicker({
                       <span className={`block text-[0.7rem] ${selected ? "text-paper/70" : "text-ink-soft"}`}>
                         {!slot.available
                           ? slot.reason === "past"
-                            ? "Closed"
-                            : "Full"
+                            ? text.slotClosed
+                            : text.slotFull
                           : slot.remaining <= 3
-                            ? `${slot.remaining} left`
-                            : "Open"}
+                            ? f(text.slotLeft, { count: slot.remaining })
+                            : text.slotOpen}
                       </span>
                     </button>
                   );
@@ -273,7 +279,7 @@ function SlotPicker({
           ),
         )}
         {day && day.slots.every((s) => !s.available) && (
-          <p className="text-sm text-ink-soft">No times left on this day for your group. Please pick another date.</p>
+          <p className="text-sm text-ink-soft">{text.noTimes}</p>
         )}
       </div>
     </div>

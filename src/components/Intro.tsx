@@ -5,31 +5,20 @@ import { useRef } from "react";
 
 import serviceImage from "@/assets/images/service.webp";
 import whyImage from "@/assets/images/why.webp";
+import { Accent } from "@/components/Accent";
+import { useI18n } from "@/i18n/I18nProvider";
 import { gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/gsap";
-
-const features = [
-  {
-    title: "Full set, one price",
-    body: "Kimono, obi, bag, sandals, socks and collar are all included. Nothing is added at the counter.",
-  },
-  {
-    title: "Hairstyling on the house",
-    body: "Salon-quality updos and as many hair accessories as you like, free with every ladies' plan.",
-  },
-  {
-    title: "Steps from Sensō-ji",
-    body: "Our studio in Hanakawado is one minute from the temple, so your walk starts at the door.",
-  },
-];
+import { splitTextVars } from "@/lib/split";
 
 export function Intro() {
   const root = useRef<HTMLElement>(null);
+  const { locale, t } = useI18n();
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const split = SplitText.create("[data-statement]", { type: "words" });
+        const split = SplitText.create("[data-statement]", { type: "words", ...splitTextVars(locale) });
         gsap.fromTo(
           split.words,
           { opacity: 0.12 },
@@ -69,14 +58,13 @@ export function Intro() {
     <section ref={root} id="about" className="mx-auto max-w-[1440px] px-5 py-28 md:px-10 md:py-40">
       <p className="mb-10 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-vermilion">
         <span className="h-px w-8 bg-current" />
-        Why Sunny <span className="font-jp tracking-[0.2em]">私たちについて</span>
+        {t.intro.eyebrow} <Accent>{t.intro.eyebrowAccent}</Accent>
       </p>
       <p
         data-statement
         className="max-w-5xl font-display text-[clamp(2rem,4.6vw,4.2rem)] leading-[1.08] tracking-[-0.015em]"
       >
-        Many shops charge extra for accessories and hair. At Sunny, the kimono, obi, bag, sandals and a
-        salon-quality hairstyle come together at one honest price, so you can simply enjoy your day.
+        {t.intro.statement}
       </p>
 
       <div className="mt-24 grid gap-16 lg:grid-cols-12 lg:gap-8">
@@ -84,7 +72,7 @@ export function Intro() {
           <div data-parallax="6" className="relative aspect-[3/4] overflow-hidden rounded-[1.5rem]">
             <Image
               src={serviceImage}
-              alt="A guest in a pink kimono outside a traditional restaurant"
+              alt={t.intro.serviceImageAlt}
               fill
               placeholder="blur"
               sizes="(min-width: 1024px) 25vw, 45vw"
@@ -94,7 +82,7 @@ export function Intro() {
           <div data-parallax="-10" className="arch relative mt-20 aspect-[3/4] overflow-hidden">
             <Image
               src={whyImage}
-              alt="A guest in a pink kimono under willow trees"
+              alt={t.intro.whyImageAlt}
               fill
               placeholder="blur"
               sizes="(min-width: 1024px) 25vw, 45vw"
@@ -104,7 +92,7 @@ export function Intro() {
         </div>
 
         <ol data-features className="flex flex-col justify-center lg:col-span-5 lg:col-start-8">
-          {features.map((feature, i) => (
+          {t.intro.features.map((feature, i) => (
             <li data-feature key={feature.title} className="flex gap-6 border-t border-line py-8 last:border-b">
               <span className="font-display text-lg text-gold">0{i + 1}</span>
               <div>

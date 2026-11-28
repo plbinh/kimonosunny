@@ -64,11 +64,16 @@ import kids06 from "@/assets/images/kimono/kids-06.webp";
 import kids07 from "@/assets/images/kimono/kids-07.webp";
 import kids08 from "@/assets/images/kimono/kids-08.webp";
 
-export type KimonoItem = { name: string; image: StaticImageData };
+import type { Dictionary } from "@/i18n/dictionaries/en";
+
+export type KimonoSeries = keyof Dictionary["collection"]["series"];
+export type KimonoCategoryId = keyof Dictionary["collection"]["categories"];
+
+/** Names come from the dictionary: series name plus the design number, e.g. "Lace 03". */
+export type KimonoItem = { series: KimonoSeries; number?: string; image: StaticImageData };
 export type KimonoCategory = {
-  id: string;
-  name: string;
-  nameJa: string;
+  id: KimonoCategoryId;
+  /** Designs of this style in store. */
   total: number;
   items: KimonoItem[];
 };
@@ -76,134 +81,123 @@ export type KimonoCategory = {
 export const kimonoCategories: KimonoCategory[] = [
   {
     id: "furisode",
-    name: "Furisode",
-    nameJa: "振袖",
     total: 42,
     items: [
-      { name: "Premium Furisode 01", image: furisode01 },
-      { name: "Premium Furisode 02", image: furisode02 },
-      { name: "Premium Furisode 03", image: furisode03 },
-      { name: "Premium Furisode 04", image: furisode04 },
-      { name: "Premium Furisode 05", image: furisode05 },
-      { name: "Premium Furisode 06", image: furisode06 },
-      { name: "Premium Furisode 07", image: furisode07 },
-      { name: "Premium Furisode 08", image: furisode08 },
+      { series: "premiumFurisode", number: "01", image: furisode01 },
+      { series: "premiumFurisode", number: "02", image: furisode02 },
+      { series: "premiumFurisode", number: "03", image: furisode03 },
+      { series: "premiumFurisode", number: "04", image: furisode04 },
+      { series: "premiumFurisode", number: "05", image: furisode05 },
+      { series: "premiumFurisode", number: "06", image: furisode06 },
+      { series: "premiumFurisode", number: "07", image: furisode07 },
+      { series: "premiumFurisode", number: "08", image: furisode08 },
     ],
   },
   {
     id: "homongi",
-    name: "Homongi",
-    nameJa: "訪問着",
     total: 23,
     items: [
-      { name: "Premium Homongi 01", image: homongi01 },
-      { name: "Premium Homongi 02", image: homongi02 },
-      { name: "Premium Homongi 03", image: homongi03 },
-      { name: "Homongi 01", image: homongi04 },
-      { name: "Homongi 02", image: homongi05 },
-      { name: "Homongi 03", image: homongi06 },
-      { name: "Homongi 04", image: homongi07 },
-      { name: "Homongi 05", image: homongi08 },
+      { series: "premiumHomongi", number: "01", image: homongi01 },
+      { series: "premiumHomongi", number: "02", image: homongi02 },
+      { series: "premiumHomongi", number: "03", image: homongi03 },
+      { series: "homongi", number: "01", image: homongi04 },
+      { series: "homongi", number: "02", image: homongi05 },
+      { series: "homongi", number: "03", image: homongi06 },
+      { series: "homongi", number: "04", image: homongi07 },
+      { series: "homongi", number: "05", image: homongi08 },
     ],
   },
   {
     id: "modern",
-    name: "Modern & Character",
-    nameJa: "モダン",
     total: 11,
     items: [
-      { name: "Hello Kitty Kimono", image: modern01 },
-      { name: "Kuromi Kimono", image: modern02 },
-      { name: "Cinnamoroll Kimono", image: modern03 },
-      { name: "Melody Kimono", image: modern04 },
-      { name: "Modern 01", image: modern05 },
-      { name: "Modern 02", image: modern06 },
-      { name: "Modern 03", image: modern07 },
-      { name: "Modern 04", image: modern08 },
+      { series: "helloKitty", image: modern01 },
+      { series: "kuromi", image: modern02 },
+      { series: "cinnamoroll", image: modern03 },
+      { series: "melody", image: modern04 },
+      { series: "modern", number: "01", image: modern05 },
+      { series: "modern", number: "02", image: modern06 },
+      { series: "modern", number: "03", image: modern07 },
+      { series: "modern", number: "04", image: modern08 },
     ],
   },
   {
     id: "lace",
-    name: "Lace",
-    nameJa: "レース着物",
     total: 30,
     items: [
-      { name: "Lace 01", image: lace01 },
-      { name: "Lace 02", image: lace02 },
-      { name: "Lace 03", image: lace03 },
-      { name: "Lace 04", image: lace04 },
-      { name: "Lace 05", image: lace05 },
-      { name: "Lace 06", image: lace06 },
-      { name: "Lace 07", image: lace07 },
-      { name: "Lace 08", image: lace08 },
+      { series: "lace", number: "01", image: lace01 },
+      { series: "lace", number: "02", image: lace02 },
+      { series: "lace", number: "03", image: lace03 },
+      { series: "lace", number: "04", image: lace04 },
+      { series: "lace", number: "05", image: lace05 },
+      { series: "lace", number: "06", image: lace06 },
+      { series: "lace", number: "07", image: lace07 },
+      { series: "lace", number: "08", image: lace08 },
     ],
   },
   {
     id: "standard",
-    name: "Standard",
-    nameJa: "スタンダード",
     total: 32,
     items: [
-      { name: "Standard 01", image: standard01 },
-      { name: "Standard 02", image: standard02 },
-      { name: "Standard 03", image: standard03 },
-      { name: "Standard 04", image: standard04 },
-      { name: "Standard 05", image: standard05 },
-      { name: "Standard 06", image: standard06 },
-      { name: "Standard 07", image: standard07 },
-      { name: "Standard 08", image: standard08 },
+      { series: "standard", number: "01", image: standard01 },
+      { series: "standard", number: "02", image: standard02 },
+      { series: "standard", number: "03", image: standard03 },
+      { series: "standard", number: "04", image: standard04 },
+      { series: "standard", number: "05", image: standard05 },
+      { series: "standard", number: "06", image: standard06 },
+      { series: "standard", number: "07", image: standard07 },
+      { series: "standard", number: "08", image: standard08 },
     ],
   },
   {
     id: "yukata",
-    name: "Yukata",
-    nameJa: "浴衣",
     total: 60,
     items: [
-      { name: "Yukata 01", image: yukata01 },
-      { name: "Yukata 02", image: yukata02 },
-      { name: "Yukata 03", image: yukata03 },
-      { name: "Yukata 04", image: yukata04 },
-      { name: "Yukata 05", image: yukata05 },
-      { name: "Yukata 06", image: yukata06 },
-      { name: "Yukata 07", image: yukata07 },
-      { name: "Yukata 08", image: yukata08 },
+      { series: "yukata", number: "01", image: yukata01 },
+      { series: "yukata", number: "02", image: yukata02 },
+      { series: "yukata", number: "03", image: yukata03 },
+      { series: "yukata", number: "04", image: yukata04 },
+      { series: "yukata", number: "05", image: yukata05 },
+      { series: "yukata", number: "06", image: yukata06 },
+      { series: "yukata", number: "07", image: yukata07 },
+      { series: "yukata", number: "08", image: yukata08 },
     ],
   },
   {
     id: "men",
-    name: "Men",
-    nameJa: "メンズ",
     total: 20,
     items: [
-      { name: "Men 01", image: men01 },
-      { name: "Men 02", image: men02 },
-      { name: "Men 03", image: men03 },
-      { name: "Men 04", image: men04 },
-      { name: "Men 05", image: men05 },
-      { name: "Men 06", image: men06 },
-      { name: "Men 07", image: men07 },
-      { name: "Men 08", image: men08 },
+      { series: "men", number: "01", image: men01 },
+      { series: "men", number: "02", image: men02 },
+      { series: "men", number: "03", image: men03 },
+      { series: "men", number: "04", image: men04 },
+      { series: "men", number: "05", image: men05 },
+      { series: "men", number: "06", image: men06 },
+      { series: "men", number: "07", image: men07 },
+      { series: "men", number: "08", image: men08 },
     ],
   },
   {
     id: "kids",
-    name: "Kids",
-    nameJa: "キッズ",
     total: 19,
     items: [
-      { name: "Kids 01", image: kids01 },
-      { name: "Kids 02", image: kids02 },
-      { name: "Kids 03", image: kids03 },
-      { name: "Kids 04", image: kids04 },
-      { name: "Kids 05", image: kids05 },
-      { name: "Kids 06", image: kids06 },
-      { name: "Kids 07", image: kids07 },
-      { name: "Kids 08", image: kids08 },
+      { series: "kids", number: "01", image: kids01 },
+      { series: "kids", number: "02", image: kids02 },
+      { series: "kids", number: "03", image: kids03 },
+      { series: "kids", number: "04", image: kids04 },
+      { series: "kids", number: "05", image: kids05 },
+      { series: "kids", number: "06", image: kids06 },
+      { series: "kids", number: "07", image: kids07 },
+      { series: "kids", number: "08", image: kids08 },
     ],
   },
 ];
 
 export const designCount = kimonoCategories.reduce((sum, c) => sum + c.total, 0);
 
-export const designCountLabel = `${Math.floor(designCount / 10) * 10}+`;
+/** Shown as "230+": rounded down so the claim stays true. */
+export const designCountRounded = Math.floor(designCount / 10) * 10;
+
+export function kimonoName(series: Dictionary["collection"]["series"], item: KimonoItem) {
+  return item.number ? `${series[item.series]} ${item.number}` : series[item.series];
+}

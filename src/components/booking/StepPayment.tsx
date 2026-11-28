@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { formatYen } from "@/data/pricing";
+import { useCatalog } from "@/i18n/catalog";
+import { richText, useI18n } from "@/i18n/I18nProvider";
 import type { PublicBooking } from "@/lib/booking/types";
 import type { PaymentClientConfig } from "@/lib/payments/config";
 
@@ -12,14 +14,19 @@ import { formatCountdown } from "./format";
 import { PanelLoading, PayButton, PaymentError } from "./PaymentParts";
 import { StepTitle } from "./StepPlans";
 
+function Loading({ provider }: { provider: "card" | "paypal" }) {
+  const { t } = useI18n();
+  return <PanelLoading label={provider === "card" ? t.booking.payment.loadingCard : t.booking.payment.loadingPaypal} />;
+}
+
 const StripeCheckout = dynamic(() => import("./StripeCheckout"), {
   ssr: false,
-  loading: () => <PanelLoading label="Loading secure card payment…" />,
+  loading: () => <Loading provider="card" />,
 });
 
 const PayPalCheckout = dynamic(() => import("./PayPalCheckout"), {
   ssr: false,
-  loading: () => <PanelLoading label="Loading PayPal…" />,
+  loading: () => <Loading provider="paypal" />,
 });
 
 type Method = "stripe" | "paypal";
@@ -33,16 +40,18 @@ type Props = {
 export function StepPayment({ booking, payments, onPaid }: Props) {
   const [method, setMethod] = useState<Method>("stripe");
   const remaining = useCountdown(booking.holdExpiresAt);
+  const { t, f } = useI18n();
+  const text = t.booking.payment;
   const methods: { id: Method; label: string; detail: string }[] = [
-    { id: "stripe", label: "Card", detail: "Visa, Mastercard, JCB, Amex · Apple Pay · Google Pay" },
-    { id: "paypal", label: "PayPal", detail: "Pay with your PayPal account" },
+    { id: "stripe", label: text.card, detail: text.cardDetail },
+    { id: "paypal", label: text.paypal, detail: text.paypalDetail },
   ];
 
   return (
     <div className="space-y-8">
       <StepTitle
-        title="Pay your deposit"
-        intro={`Pay ${formatYen(booking.quote.deposit)} now to confirm. The remaining ${formatYen(booking.quote.balance)} is paid in store.`}
+        title={text.title}
+        intro={f(text.intro, { deposit: formatYen(booking.quote.deposit), balance: formatYen(booking.quote.balance) })}
       />
 
       <p
@@ -55,14 +64,17 @@ export function StepPayment({ booking, payments, onPaid }: Props) {
         <span aria-hidden className={`size-2 rounded-full ${remaining > 0 ? "animate-pulse bg-gold" : "bg-vermilion"}`} />
         {remaining > 0 ? (
           <span>
-            We are holding {booking.time} for you for <strong className="tabular-nums">{formatCountdown(remaining)}</strong>.
+            {richText(text.holding, {
+              time: booking.time,
+              countdown: <strong className="tabular-nums">{formatCountdown(remaining)}</strong>,
+            })}
           </span>
         ) : (
-          <span>Your hold has ended. You can still pay, and we will keep the time if it is free.</span>
+          <span>{text.holdEnded}</span>
         )}
       </p>
 
-      <div role="radiogroup" aria-label="Payment method" className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={text.methodLabel} className="grid gap-3 sm:grid-cols-2">
         {methods.map((m) => (
           <button
             key={m.id}
@@ -103,7 +115,7 @@ export function StepPayment({ booking, payments, onPaid }: Props) {
           <rect x="5" y="11" width="14" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
-        Payments are processed by {method === "stripe" ? "Stripe" : "PayPal"}. We never see or store your card number.
+        {f(text.processedBy, { provider: method === "stripe" ? "Stripe" : "PayPal" })}
       </p>
     </div>
   );
@@ -121,6 +133,10 @@ function useCountdown(until: string) {
 function DemoPayment({ method, booking, onPaid }: { method: Method; booking: PublicBooking; onPaid: Props["onPaid"] }) {
   const [busy, setBusy] = useState<"success" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t, f } = useI18n();
+  const catalog = useCatalog();
+  const text = t.booking.payment;
+  const amount = formatYen(booking.quote.deposit);
 
   const run = async (outcome: "success" | "decline") => {
     setBusy(outcome);
@@ -128,7 +144,7 @@ function DemoPayment({ method, booking, onPaid }: { method: Method; booking: Pub
     try {
       onPaid(await bookingApi.demoPay(booking.id, method, outcome));
     } catch (e) {
-      setError((e as Error).message);
+      setError(catalog.error(e));
       setBusy(null);
     }
   };
@@ -137,16 +153,18 @@ function DemoPayment({ method, booking, onPaid }: { method: Method; booking: Pub
     <div className="space-y-5">
       <div className="flex items-start gap-3 rounded-xl bg-gold/15 px-4 py-3 text-sm">
         <span className="mt-0.5 rounded-full bg-gold px-2 py-0.5 text-[0.65rem] font-bold tracking-wider text-night uppercase">
-          Demo
+          {text.demoBadge}
         </span>
         <p>
-          {method === "stripe" ? "Card" : "PayPal"} payments are in demo mode, so no money is taken. Real{" "}
-          {method === "stripe" ? "Stripe card fields" : "PayPal buttons"} appear here once test keys are added.
+          {f(text.demoNotice, {
+            method: method === "stripe" ? text.card : text.paypal,
+            fields: method === "stripe" ? text.demoCardFields : text.demoPaypalFields,
+          })}
         </p>
       </div>
       {method === "stripe" ? (
         <div aria-hidden className="grid grid-cols-3 gap-2 text-center text-xs font-semibold text-ink-soft">
-          {["Card", "Apple Pay", "Google Pay"].map((label) => (
+          {text.demoWallets.map((label) => (
             <span key={label} className="rounded-xl border border-line py-3">
               {label}
             </span>
@@ -158,14 +176,14 @@ function DemoPayment({ method, booking, onPaid }: { method: Method; booking: Pub
         busy={busy === "success"}
         disabled={busy !== null}
         onClick={() => run("success")}
-        label={`${method === "stripe" ? "Pay" : "Pay with PayPal"} ${formatYen(booking.quote.deposit)} (demo)`}
+        label={f(method === "stripe" ? text.payDemo : text.payPaypalDemo, { amount })}
       />
       <PayButton
         variant="ghost"
         busy={busy === "decline"}
         disabled={busy !== null}
         onClick={() => run("decline")}
-        label="Simulate a declined payment"
+        label={text.simulateDecline}
       />
     </div>
   );

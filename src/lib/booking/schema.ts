@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { defaultLocale, locales } from "@/i18n/config";
+
 import { bookingConfig } from "./config";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the YYYY-MM-DD format.");
@@ -23,6 +25,7 @@ export const bookingRequestSchema = z.object({
       .regex(/^[+\d][\d\s()-]+$/, "Use digits, spaces, +, - or brackets only."),
     notes: z.string().trim().max(500).default(""),
   }),
+  locale: z.enum(locales).default(defaultLocale),
 });
 
 export const bookingIdSchema = z.object({ bookingId: z.uuid() });

@@ -5,6 +5,9 @@ import { loadStripe, type Appearance, type Stripe } from "@stripe/stripe-js";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { formatYen } from "@/data/pricing";
+import { localeSettings } from "@/i18n/config";
+import { useCatalog } from "@/i18n/catalog";
+import { useI18n } from "@/i18n/I18nProvider";
 import type { PublicBooking } from "@/lib/booking/types";
 
 import { bookingApi } from "./api";
@@ -43,24 +46,31 @@ type Props = {
 };
 
 export default function StripeCheckout({ publishableKey, booking, onPaid }: Props) {
-  const [intent, setIntent] = useState<{ id: string; secret?: string; error?: string } | null>(null);
+  const [intent, setIntent] = useState<{ id: string; secret?: string; error?: unknown } | null>(null);
+  const { locale, t } = useI18n();
+  const catalog = useCatalog();
 
   useEffect(() => {
     let active = true;
     bookingApi
       .stripeIntent(booking.id)
       .then((r) => active && setIntent({ id: booking.id, secret: r.clientSecret }))
-      .catch((e: Error) => active && setIntent({ id: booking.id, error: e.message }));
+      .catch((error: unknown) => active && setIntent({ id: booking.id, error: error ?? true }));
     return () => {
       active = false;
     };
   }, [booking.id]);
 
-  if (!intent || intent.id !== booking.id) return <PanelLoading label="Preparing secure card payment…" />;
-  if (intent.error || !intent.secret) return <PaymentError message={intent.error ?? "Could not start the payment."} />;
+  if (!intent || intent.id !== booking.id) return <PanelLoading label={t.booking.payment.preparingCard} />;
+  if (intent.error || !intent.secret) {
+    return <PaymentError message={intent.error ? catalog.error(intent.error) : t.booking.payment.couldNotStart} />;
+  }
 
   return (
-    <Elements stripe={getStripe(publishableKey)} options={{ clientSecret: intent.secret, appearance, locale: "en" }}>
+    <Elements
+      stripe={getStripe(publishableKey)}
+      options={{ clientSecret: intent.secret, appearance, locale: localeSettings[locale].stripe }}
+    >
       <StripeForm booking={booking} onPaid={onPaid} />
     </Elements>
   );
@@ -71,6 +81,9 @@ function StripeForm({ booking, onPaid }: Omit<Props, "publishableKey">) {
   const elements = useElements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { locale, t, f } = useI18n();
+  const catalog = useCatalog();
+  const text = t.booking.payment;
 
   const pay = async (event: FormEvent) => {
     event.preventDefault();
@@ -80,22 +93,23 @@ function StripeForm({ booking, onPaid }: Omit<Props, "publishableKey">) {
     const result = await stripe.confirmPayment({
       elements,
       redirect: "if_required",
-      confirmParams: { return_url: `${window.location.origin}/book/confirmation?id=${booking.id}` },
+      confirmParams: { return_url: `${window.location.origin}/${locale}/book/confirmation?id=${booking.id}` },
     });
     if (result.error) {
-      setError(result.error.message ?? "The payment did not go through.");
+      // Stripe already translates its own messages into the Payment Element language.
+      setError(result.error.message ?? text.notCompleted);
       setBusy(false);
       return;
     }
     if (result.paymentIntent.status !== "succeeded") {
-      setError("Your payment is still processing. We will email you when it completes.");
+      setError(text.stillProcessing);
       setBusy(false);
       return;
     }
     try {
       onPaid(await bookingApi.stripeConfirm(booking.id, result.paymentIntent.id));
     } catch (e) {
-      setError((e as Error).message);
+      setError(catalog.error(e));
       setBusy(false);
     }
   };
@@ -104,7 +118,7 @@ function StripeForm({ booking, onPaid }: Omit<Props, "publishableKey">) {
     <form onSubmit={pay} className="space-y-6">
       <PaymentElement options={{ layout: "tabs" }} />
       {error && <PaymentError message={error} />}
-      <PayButton busy={busy} disabled={!stripe || !elements} label={`Pay ${formatYen(booking.quote.deposit)} deposit`} />
+      <PayButton busy={busy} disabled={!stripe || !elements} label={f(text.payDeposit, { amount: formatYen(booking.quote.deposit) })} />
     </form>
   );
 }

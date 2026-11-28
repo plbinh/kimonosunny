@@ -6,19 +6,23 @@ import { useRef } from "react";
 import heroImage from "@/assets/images/hero.webp";
 import hairImage from "@/assets/images/hair-4.webp";
 import { BookButton } from "@/components/BookButton";
-import { designCountLabel } from "@/data/kimono";
+import { Accent } from "@/components/Accent";
 import { scrollToTarget, useLenis } from "@/components/SmoothScroll";
+import { designCountRounded } from "@/data/kimono";
+import { Rich, useI18n } from "@/i18n/I18nProvider";
+import { splitTextVars } from "@/lib/split";
 import { gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/gsap";
 
 export function Hero() {
   const root = useRef<HTMLElement>(null);
   const lenis = useLenis();
+  const { locale, t, f } = useI18n();
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const split = SplitText.create("[data-hero-title]", { type: "lines", mask: "lines" });
+        const split = SplitText.create("[data-hero-title]", { type: "lines", mask: "lines", ...splitTextVars(locale) });
         gsap.set("[data-hero-reveal]", { visibility: "visible" });
 
         const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
@@ -66,28 +70,25 @@ export function Hero() {
           className="mb-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-vermilion"
         >
           <span className="h-px w-8 bg-current" />
-          Asakusa, Tokyo
-          <span className="font-jp tracking-[0.2em]">浅草</span>
+          {t.hero.eyebrow}
+          <Accent>{t.hero.eyebrowAccent}</Accent>
         </p>
         <h1
           data-hero-reveal
           data-hero-title
           className="font-display text-[clamp(3.4rem,9vw,8.5rem)] leading-[0.88] font-medium tracking-[-0.03em]"
         >
-          Walk through
-          <br />
-          Asakusa <em className="font-normal text-vermilion">in style</em>
+          <Rich text={t.hero.title} em="font-normal text-vermilion" />
         </h1>
         <p
           data-hero-reveal
           data-hero-fade
           className="mt-8 max-w-md text-base leading-relaxed text-ink-soft md:text-lg"
         >
-          Step into a beautiful kimono one minute from Sensō-ji. Every plan includes accessories and
-          a salon-quality hairstyle, with no hidden fees.
+          {t.hero.body}
         </p>
         <div data-hero-reveal data-hero-fade className="mt-10 flex flex-wrap items-center gap-4">
-          <BookButton label="Make a reservation" />
+          <BookButton label={t.hero.reserve} />
           <a
             href="#plans"
             onClick={(e) => {
@@ -96,7 +97,7 @@ export function Hero() {
             }}
             className="rounded-full px-5 py-3.5 text-sm font-semibold underline decoration-line underline-offset-8 transition-colors hover:decoration-ink"
           >
-            See rental plans
+            {t.hero.seePlans}
           </a>
         </div>
         <dl
@@ -105,9 +106,9 @@ export function Hero() {
           className="mt-14 grid max-w-md grid-cols-3 gap-6 border-t border-line pt-6"
         >
           {[
-            ["¥3,980", "Plans from"],
-            [designCountLabel, "Kimono designs"],
-            ["1 min", "To Sensō-ji"],
+            [t.hero.priceValue, t.hero.priceLabel],
+            [f(t.hero.designsValue, { count: designCountRounded }), t.hero.designsLabel],
+            [t.hero.walkValue, t.hero.walkLabel],
           ].map(([value, label]) => (
             <div key={label}>
               <dt className="sr-only">{label}</dt>
@@ -126,7 +127,7 @@ export function Hero() {
         >
           <Image
             src={heroImage}
-            alt="A woman in a white furisode holding a paper umbrella in Asakusa"
+            alt={t.hero.imageAlt}
             fill
             priority
             placeholder="blur"
@@ -145,6 +146,7 @@ export function Hero() {
           data-hero-reveal
           data-hero-vertical
           aria-hidden
+          lang="ja"
           className="absolute top-6 right-0 font-jp text-sm tracking-[0.5em] text-ink-soft [writing-mode:vertical-rl] lg:-right-6"
         >
           浅草 着物さんぽ

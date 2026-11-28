@@ -1,4 +1,5 @@
 import { findPlan } from "@/data/pricing";
+import { defaultLocale } from "@/i18n/config";
 
 import { getDayAvailability, getMonthAvailability, mockBookedGuests, type BookedGuests } from "./availability";
 import { bookingConfig } from "./config";
@@ -91,6 +92,7 @@ export function createBookingService(store: BookingStore, options: { baseline?: 
           phone: request.contact.phone.trim(),
           notes: request.contact.notes.trim(),
         },
+        locale: request.locale ?? defaultLocale,
       };
       store.save(booking);
       return booking;

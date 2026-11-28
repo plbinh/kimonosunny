@@ -94,6 +94,11 @@ describe("booking service", () => {
     });
   });
 
+  it("remembers the language the guest booked in, for later messages", () => {
+    expect(service.createBooking(request({ locale: "ja" }), nineAmTokyo).locale).toBe("ja");
+    expect(service.createBooking(request(), nineAmTokyo).locale).toBe("en");
+  });
+
   it("hides contact details in the public view", () => {
     const booking = service.createBooking(request(), nineAmTokyo);
     const visible = toPublicBooking(booking);

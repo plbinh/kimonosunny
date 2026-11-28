@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 
+import type { Dictionary } from "@/i18n/dictionaries/en";
+import { useI18n } from "@/i18n/I18nProvider";
 import { bookingConfig } from "@/lib/booking/config";
 import type { Contact } from "@/lib/booking/types";
 
@@ -19,22 +21,26 @@ type Props = {
 
 type Errors = Partial<Record<keyof Contact | "agreed", string>>;
 
-function validate(contact: Contact, agreed: boolean): Errors {
+type Texts = Dictionary["booking"]["details"];
+
+function validate(contact: Contact, agreed: boolean, text: Texts): Errors {
   const errors: Errors = {};
-  if (contact.name.trim().length < 2) errors.name = "Please enter your full name.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())) errors.email = "Please enter a valid email address.";
-  if (!/^[+\d][\d\s()-]{5,}$/.test(contact.phone.trim())) errors.phone = "Please enter a phone or WhatsApp number.";
-  if (!agreed) errors.agreed = "Please accept the deposit and cancellation policy.";
+  if (contact.name.trim().length < 2) errors.name = text.errorName;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())) errors.email = text.errorEmail;
+  if (!/^[+\d][\d\s()-]{5,}$/.test(contact.phone.trim())) errors.phone = text.errorPhone;
+  if (!agreed) errors.agreed = text.errorAgreed;
   return errors;
 }
 
 export function StepDetails({ formId, contact, agreed, error, onChange, onAgree, onSubmit }: Props) {
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState(false);
+  const { t, f } = useI18n();
+  const text = t.booking.details;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const next = validate(contact, agreed);
+    const next = validate(contact, agreed, text);
     setErrors(next);
     setTouched(true);
     if (Object.keys(next).length === 0) onSubmit();
@@ -44,15 +50,15 @@ export function StepDetails({ formId, contact, agreed, error, onChange, onAgree,
   const update = (field: keyof Contact, value: string) => {
     const next = { ...contact, [field]: value };
     onChange(next);
-    if (touched) setErrors(validate(next, agreed));
+    if (touched) setErrors(validate(next, agreed, text));
   };
 
   return (
     <form id={formId} onSubmit={submit} noValidate className="space-y-10">
-      <StepTitle title="Your details" intro="We send your confirmation here, and contact you on WhatsApp or by phone if anything changes." />
+      <StepTitle title={text.title} intro={text.intro} />
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <Field id="name" label="Full name" error={errors.name} className="sm:col-span-2">
+        <Field id="name" label={text.name} error={errors.name} className="sm:col-span-2">
           <input
             id="field-name"
             autoComplete="name"
@@ -63,7 +69,7 @@ export function StepDetails({ formId, contact, agreed, error, onChange, onAgree,
             className={inputClass}
           />
         </Field>
-        <Field id="email" label="Email" error={errors.email}>
+        <Field id="email" label={text.email} error={errors.email}>
           <input
             id="field-email"
             type="email"
@@ -76,7 +82,7 @@ export function StepDetails({ formId, contact, agreed, error, onChange, onAgree,
             className={inputClass}
           />
         </Field>
-        <Field id="phone" label="Phone or WhatsApp" hint="Include your country code, e.g. +84 or +81." error={errors.phone}>
+        <Field id="phone" label={text.phone} hint={text.phoneHint} error={errors.phone}>
           <input
             id="field-phone"
             type="tel"
@@ -89,7 +95,7 @@ export function StepDetails({ formId, contact, agreed, error, onChange, onAgree,
             className={inputClass}
           />
         </Field>
-        <Field id="notes" label="Notes (optional)" hint="Height, hair length, a design you liked, or anything we should know." className="sm:col-span-2">
+        <Field id="notes" label={text.notes} hint={text.notesHint} className="sm:col-span-2">
           <textarea
             id="field-notes"
             rows={3}
@@ -103,14 +109,11 @@ export function StepDetails({ formId, contact, agreed, error, onChange, onAgree,
       </div>
 
       <div className="rounded-2xl bg-paper-2 p-5 text-sm leading-relaxed sm:p-6">
-        <p className="font-semibold">Deposit and cancellation</p>
+        <p className="font-semibold">{text.policyTitle}</p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
-          <li>
-            You pay {Math.round(bookingConfig.depositRate * 100)}% of your plan prices now to confirm the booking. The rest is
-            paid in store.
-          </li>
-          <li>Cancel or change up to 3 days before your visit for a full refund of the deposit.</li>
-          <li>Within 3 days of your visit, or if you do not come, the deposit is not refunded.</li>
+          {text.policy.map((item) => (
+            <li key={item}>{f(item, { rate: Math.round(bookingConfig.depositRate * 100) })}</li>
+          ))}
         </ul>
         <label className="mt-4 flex cursor-pointer items-start gap-3">
           <input
@@ -119,13 +122,13 @@ export function StepDetails({ formId, contact, agreed, error, onChange, onAgree,
             checked={agreed}
             onChange={(e) => {
               onAgree(e.target.checked);
-              if (touched) setErrors(validate(contact, e.target.checked));
+              if (touched) setErrors(validate(contact, e.target.checked, text));
             }}
             aria-invalid={Boolean(errors.agreed)}
             aria-describedby={errors.agreed ? "error-agreed" : undefined}
             className="mt-0.5 size-5 accent-ink"
           />
-          <span>I accept the deposit and cancellation policy.</span>
+          <span>{text.agree}</span>
         </label>
         {errors.agreed && (
           <p id="error-agreed" className="mt-2 text-vermilion">

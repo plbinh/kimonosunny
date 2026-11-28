@@ -2,11 +2,15 @@
 
 import { useRef, type ReactNode } from "react";
 
+import { Accent } from "@/components/Accent";
+import { useI18n } from "@/i18n/I18nProvider";
 import { gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/gsap";
+import { splitTextVars } from "@/lib/split";
 
 type Props = {
   eyebrow: string;
-  eyebrowJa?: string;
+  /** Second-language label after the eyebrow. */
+  accent?: string;
   title: ReactNode;
   intro?: ReactNode;
   tone?: "light" | "dark";
@@ -15,13 +19,14 @@ type Props = {
 
 export function SectionHeading({
   eyebrow,
-  eyebrowJa,
+  accent,
   title,
   intro,
   tone = "light",
   align = "left",
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  const { locale } = useI18n();
 
   useGSAP(
     () => {
@@ -32,6 +37,7 @@ export function SectionHeading({
           mask: "lines",
           linesClass: "pb-[0.08em]",
           autoSplit: true,
+          ...splitTextVars(locale),
           onSplit(self) {
             return gsap.from(self.lines, {
               yPercent: 110,
@@ -71,7 +77,7 @@ export function SectionHeading({
       >
         <span className="h-px w-8 bg-current" />
         <span className="whitespace-nowrap">{eyebrow}</span>
-        {eyebrowJa && <span className="font-jp tracking-[0.2em] whitespace-nowrap normal-case">{eyebrowJa}</span>}
+        {accent && <Accent className="whitespace-nowrap">{accent}</Accent>}
       </p>
       <h2
         data-title

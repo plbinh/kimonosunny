@@ -5,11 +5,14 @@ import { useRef } from "react";
 
 import { BookButton } from "@/components/BookButton";
 import { SectionHeading } from "@/components/SectionHeading";
+import { formatYen } from "@/data/pricing";
 import { photoPackages } from "@/data/site";
+import { Rich, useI18n } from "@/i18n/I18nProvider";
 import { DESKTOP, gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
 export function Photoshoot() {
   const root = useRef<HTMLElement>(null);
+  const { t, f } = useI18n();
 
   useGSAP(
     () => {
@@ -57,16 +60,10 @@ export function Photoshoot() {
   return (
     <section ref={root} id="photoshoot" className="mx-auto max-w-[1440px] px-5 py-28 md:px-10 md:py-40">
       <SectionHeading
-        eyebrow="Professional photoshoot"
-        eyebrowJa="撮影プラン"
-        title={
-          <>
-            Keep the day
-            <br />
-            <em className="text-vermilion">forever</em>
-          </>
-        }
-        intro="Our photographers guide your poses around Sensō-ji and deliver every original photo. Photoshoot prices do not include kimono rental or makeup."
+        eyebrow={t.photoshoot.eyebrow}
+        accent={t.photoshoot.eyebrowAccent}
+        title={<Rich text={t.photoshoot.title} em="text-vermilion" />}
+        intro={t.photoshoot.intro}
       />
 
       <div className="mt-20 grid gap-10 lg:grid-cols-2 lg:gap-20">
@@ -74,7 +71,7 @@ export function Photoshoot() {
           <div className="sticky top-24 h-[calc(100svh-8rem)] overflow-hidden rounded-[2rem]">
             {photoPackages.map((pk, i) => (
               <div
-                key={pk.duration}
+                key={pk.id}
                 data-frame
                 className="absolute inset-0 overflow-hidden"
                 style={{ zIndex: i, clipPath: i === 0 ? undefined : "inset(100% 0% 0% 0%)" }}
@@ -95,7 +92,7 @@ export function Photoshoot() {
         <div>
           {photoPackages.map((pk) => (
             <article
-              key={pk.duration}
+              key={pk.id}
               data-package
               className="flex flex-col justify-center border-t border-line py-14 lg:min-h-[80svh]"
             >
@@ -103,19 +100,19 @@ export function Photoshoot() {
                 <Image src={pk.image} alt="" fill placeholder="blur" sizes="90vw" className="object-cover" />
               </div>
               <p data-pk-fade className="font-display text-[clamp(5rem,12vw,10rem)] leading-none font-medium tracking-[-0.04em]">
-                {pk.duration}
+                {pk.minutes}
                 <span className="ml-3 align-top font-sans text-base font-semibold tracking-normal text-ink-soft">
-                  minutes
+                  {t.photoshoot.minutes}
                 </span>
               </p>
               <p data-pk-fade className="mt-4 font-display text-4xl text-vermilion">
-                {pk.price}
+                {formatYen(pk.price)}
               </p>
               <dl data-pk-fade className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-3">
                 {[
-                  ["Guests", pk.guests],
-                  ["Photos", pk.shots],
-                  ["Location", "Around Sensō-ji"],
+                  [t.photoshoot.guestsLabel, f(t.photoshoot.guests, { min: 1, max: pk.maxGuests })],
+                  [t.photoshoot.photosLabel, f(t.photoshoot.photos, { min: pk.shots[0], max: pk.shots[1] })],
+                  [t.photoshoot.locationLabel, t.photoshoot.location],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-soft">{label}</dt>
@@ -124,12 +121,12 @@ export function Photoshoot() {
                 ))}
               </dl>
               <p data-pk-fade className="mt-6 text-ink-soft">
-                Guided posing and all original photos included.
+                {t.photoshoot.note}
               </p>
             </article>
           ))}
           <div className="border-t border-line pt-10">
-            <BookButton label="Book a photoshoot" />
+            <BookButton label={t.photoshoot.book} />
           </div>
         </div>
       </div>

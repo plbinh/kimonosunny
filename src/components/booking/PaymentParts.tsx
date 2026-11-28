@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/i18n/I18nProvider";
+
 export function PayButton({
   busy,
   disabled,
@@ -13,6 +15,7 @@ export function PayButton({
   onClick?: () => void;
   variant?: "solid" | "ghost";
 }) {
+  const { t } = useI18n();
   return (
     <button
       type={onClick ? "button" : "submit"}
@@ -26,7 +29,7 @@ export function PayButton({
       }
     >
       {busy && variant === "solid" && <Spinner />}
-      {busy && variant === "solid" ? "Processing…" : label}
+      {busy && variant === "solid" ? t.booking.payment.processing : label}
     </button>
   );
 }

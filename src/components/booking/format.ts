@@ -1,21 +1,25 @@
+import { localeSettings, type Locale } from "@/i18n/config";
+
 const asUtc = (date: string) => new Date(`${date}T00:00:00Z`);
 
-export function formatDateLong(date: string) {
-  return asUtc(date).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const format = (date: string, locale: Locale, options: Intl.DateTimeFormatOptions) =>
+  asUtc(date).toLocaleDateString(localeSettings[locale].intl, { ...options, timeZone: "UTC" });
+
+export function formatDateLong(date: string, locale: Locale) {
+  return format(date, locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-export function formatDateShort(date: string) {
-  return asUtc(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+export function formatDateShort(date: string, locale: Locale) {
+  return format(date, locale, { weekday: "short", day: "numeric", month: "short" });
 }
 
-export function formatMonth(month: string) {
-  return asUtc(`${month}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+export function formatMonth(month: string, locale: Locale) {
+  return format(`${month}-01`, locale, { month: "long", year: "numeric" });
+}
+
+/** Short weekday names, Monday first. 2024-01-01 was a Monday. */
+export function weekdayLabels(locale: Locale) {
+  return Array.from({ length: 7 }, (_, i) => format(`2024-01-0${i + 1}`, locale, { weekday: "short" }));
 }
 
 export function shiftMonth(month: string, delta: number) {

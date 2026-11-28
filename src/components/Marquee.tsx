@@ -2,10 +2,10 @@
 
 import { useRef } from "react";
 
-import { highlights } from "@/data/site";
+import { useI18n } from "@/i18n/I18nProvider";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/gsap";
 
-function Row() {
+function Row({ highlights }: { highlights: string[] }) {
   return (
     <div className="flex shrink-0 items-center">
       {highlights.map((item) => (
@@ -22,6 +22,7 @@ function Row() {
 
 export function Marquee() {
   const root = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
 
   useGSAP(
     () => {
@@ -50,10 +51,10 @@ export function Marquee() {
       ref={root}
       className="relative overflow-hidden border-y border-night bg-night py-6 text-paper md:py-8"
     >
-      <p className="sr-only">{highlights.join(" · ")}</p>
+      <p className="sr-only">{t.highlights.join(" · ")}</p>
       <div data-track aria-hidden className="flex w-max">
-        <Row />
-        <Row />
+        <Row highlights={t.highlights} />
+        <Row highlights={t.highlights} />
       </div>
     </div>
   );
