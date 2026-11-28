@@ -280,7 +280,13 @@ export function BookingWizard({ payments }: { payments: PaymentClientConfig }) {
                       <span className="block font-display text-xl text-ink">{formatYen(quote.deposit)}</span>
                     </p>
                   )}
+                  {/*
+                    The "next" and "submit" buttons must be different elements. If one button turned into the
+                    details form's submit button, the click that opens the details step would submit that form
+                    and show every error before the guest has typed anything.
+                  */}
                   <button
+                    key={step === 2 ? "submit-details" : "next-step"}
                     type={step === 2 ? "submit" : "button"}
                     form={step === 2 ? DETAILS_FORM : undefined}
                     onClick={step === 2 ? undefined : () => canContinue && goTo(step + 1)}
