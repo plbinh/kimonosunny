@@ -15,3 +15,10 @@ export function splitTextVars(locale: Locale) {
     wordDelimiter: { delimiter: WORD_BREAK, replaceWith: "" },
   };
 }
+
+/**
+ * `linesClass` for titles split into masked lines with a tight line height. Each mask clips at its line box,
+ * which cuts off the bottom of g, y and p. The padding makes room for them inside the mask, and the matching
+ * negative margin keeps the lines as close together as before.
+ */
+export const LINE_ROOM_FOR_DESCENDERS = "pb-[0.2em] -mb-[0.2em]";

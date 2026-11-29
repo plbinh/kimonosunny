@@ -11,7 +11,7 @@ import { FallingLeaves } from "@/components/FallingLeaves";
 import { scrollToTarget, useLenis } from "@/components/SmoothScroll";
 import { designCountRounded } from "@/data/kimono";
 import { Rich, useI18n } from "@/i18n/I18nProvider";
-import { splitTextVars } from "@/lib/split";
+import { LINE_ROOM_FOR_DESCENDERS, splitTextVars } from "@/lib/split";
 import { gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/gsap";
 
 export function Hero() {
@@ -23,7 +23,12 @@ export function Hero() {
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const split = SplitText.create("[data-hero-title]", { type: "lines", mask: "lines", ...splitTextVars(locale) });
+        const split = SplitText.create("[data-hero-title]", {
+          type: "lines",
+          mask: "lines",
+          linesClass: LINE_ROOM_FOR_DESCENDERS,
+          ...splitTextVars(locale),
+        });
         gsap.set("[data-hero-reveal]", { visibility: "visible" });
 
         const tl = gsap.timeline({ defaults: { ease: "expo.out" } });

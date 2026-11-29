@@ -8,7 +8,7 @@ import { Accent } from "@/components/Accent";
 import { BookButton } from "@/components/BookButton";
 import { Rich, useI18n } from "@/i18n/I18nProvider";
 import { gsap, MOTION_OK, SplitText, useGSAP } from "@/lib/gsap";
-import { splitTextVars } from "@/lib/split";
+import { LINE_ROOM_FOR_DESCENDERS, splitTextVars } from "@/lib/split";
 
 export function BookingCta() {
   const root = useRef<HTMLElement>(null);
@@ -36,7 +36,12 @@ export function BookingCta() {
             scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: true },
           },
         );
-        const split = SplitText.create("[data-cta-title]", { type: "lines", mask: "lines", ...splitTextVars(locale) });
+        const split = SplitText.create("[data-cta-title]", {
+          type: "lines",
+          mask: "lines",
+          linesClass: LINE_ROOM_FOR_DESCENDERS,
+          ...splitTextVars(locale),
+        });
         gsap.from(split.lines, {
           yPercent: 110,
           duration: 1.2,
