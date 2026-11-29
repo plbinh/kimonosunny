@@ -74,13 +74,18 @@ Trang **Kimono** (`/admin/kimonos`, cả chủ tiệm và nhân viên) quản l�
 - Kho không chặn khách đặt online. Trang Hôm nay và lịch tháng báo **thiếu kimono** khi một gói có nhiều khách trong ngày hơn số bộ dùng được (sẵn sàng, đang cho thuê, đang giặt; không tính bộ cần sửa). Gói chưa nhập bộ nào thì chỉ ghi "chưa nhập kho".
 - Ảnh chụp từ điện thoại được thu nhỏ còn tối đa 1600 px ngay trên máy rồi lưu vào Cloudflare R2 (bucket `kimonosunny-photos`, binding `KIMONO_PHOTOS`). Ảnh chỉ xem được khi đã đăng nhập admin.
 
-Bật R2 trước khi deploy (một lần): Cloudflare dashboard → **R2 Object Storage** → bật R2 (gói miễn phí 10 GB, cần thêm phương thức thanh toán), rồi tạo bucket:
+**Hiện chưa bật lưu ảnh:** tài khoản Cloudflare chưa bật R2 nên khối `r2_buckets` trong `wrangler.jsonc` đang được comment. Kho kimono vẫn chạy đủ; chỉ riêng nút tải ảnh báo "Chưa bật nơi lưu ảnh", kể cả khi chạy trên máy. Để bật (một lần):
 
-```bash
-npx wrangler r2 bucket create kimonosunny-photos
-```
+1. Cloudflare dashboard → **R2 Object Storage** → bật R2 (gói miễn phí 10 GB, cần thêm phương thức thanh toán).
+2. Tạo bucket:
 
-Chưa có bucket thì `npm run deploy` báo lỗi vì `wrangler.jsonc` đã khai báo binding. Trên máy (`npm run dev`, `npm run preview`) R2 chạy giả lập trong `.wrangler/`, không cần bật.
+   ```bash
+   npx wrangler r2 bucket create kimonosunny-photos
+   ```
+
+3. Bỏ comment khối `r2_buckets` trong `wrangler.jsonc`, rồi `npm run deploy`.
+
+Khi đã có binding mà bucket chưa tồn tại thì `npm run deploy` báo lỗi. Trên máy (`npm run dev`, `npm run preview`) R2 chạy giả lập trong `.wrangler/`, không cần bật.
 
 ### Khách tự đổi hoặc huỷ lịch
 
