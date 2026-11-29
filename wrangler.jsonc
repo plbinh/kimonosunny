@@ -25,6 +25,13 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    {
+      // Ảnh từng bộ kimono trong trang quản trị. Cần bật R2 và tạo bucket này trước khi deploy.
+      "binding": "KIMONO_PHOTOS",
+      "bucket_name": "kimonosunny-photos"
+    }
+  ],
   "triggers": {
     // 00:00 UTC = 09:00 in Tokyo: remind guests coming tomorrow
     "crons": ["0 0 * * *"]

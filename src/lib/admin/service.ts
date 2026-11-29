@@ -9,23 +9,11 @@ import { createSqlBookingStore, HOLDING, toBooking, type BookingRow, type SqlDat
 import { daysBetween, isValidDate, monthDates, monthOf, slotTimes, tokyoToday } from "@/lib/booking/time";
 import type { BalanceMethod, Booking, BookingRequest, BookingStatus } from "@/lib/booking/types";
 
+import { AdminError, requireOwner, type AdminUser } from "./errors";
+import { returnBookingKimonos } from "./kimono";
 import { buildReport } from "./report";
 
-export type AdminRole = "owner" | "staff";
-export type AdminUser = { email: string; role: AdminRole };
-
-export type AdminErrorCode = "forbidden" | "not_found" | "invalid_state" | "invalid_input" | "slot_full" | "refund_failed";
-
-/** Errors for the admin screens. Messages are in Vietnamese, the admin's language. */
-export class AdminError extends Error {
-  readonly code: AdminErrorCode;
-
-  constructor(code: AdminErrorCode, message: string) {
-    super(message);
-    this.name = "AdminError";
-    this.code = code;
-  }
-}
+export { AdminError, type AdminErrorCode, type AdminRole, type AdminUser } from "./errors";
 
 export type { Refunder };
 
@@ -81,10 +69,6 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
     const booking = await find(id);
     if (!booking) throw new AdminError("not_found", "Không tìm thấy lịch hẹn này.");
     return booking;
-  };
-
-  const requireOwner = (user: AdminUser) => {
-    if (user.role !== "owner") throw new AdminError("forbidden", "Chỉ chủ tiệm mới được làm thao tác này.");
   };
 
   const log = (user: AdminUser, action: string, bookingId: string | null, detail: Record<string, unknown>, now: Date) =>
@@ -222,12 +206,13 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
       return transition(user, id, "check_in", ["confirmed"], "status = 'checked_in', checked_in_at = ?", [now.toISOString()], now);
     },
 
-    complete(user: AdminUser, id: string, balance: { amount: number; method: BalanceMethod }, now: Date) {
+    /** Ends the visit with the balance paid, and sends the kimonos the guests wore to cleaning. */
+    async complete(user: AdminUser, id: string, balance: { amount: number; method: BalanceMethod }, now: Date) {
       if (!Number.isInteger(balance.amount) || balance.amount < 0 || !METHODS.includes(balance.method)) {
         throw new AdminError("invalid_input", "Số tiền hoặc cách thanh toán không hợp lệ.");
       }
       const at = now.toISOString();
-      return transition(
+      const booking = await transition(
         user,
         id,
         "complete",
@@ -237,6 +222,8 @@ export function createAdminService(db: SqlDatabase, deps: { refund: Refunder }) 
         now,
         balance,
       );
+      await returnBookingKimonos(db, user.email, id, now);
+      return booking;
     },
 
     markNoShow(user: AdminUser, id: string, now: Date) {

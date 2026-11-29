@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin", label: "Hôm nay" },
   { href: "/admin/calendar", label: "Lịch tháng" },
   { href: "/admin/availability", label: "Sức chứa" },
+  { href: "/admin/kimonos", label: "Kimono" },
   { href: "/admin/reports", label: "Báo cáo", owner: true },
   { href: "/admin/payments", label: "Thanh toán", owner: true },
   { href: "/admin/bookings/new", label: "+ Tạo lịch hẹn" },

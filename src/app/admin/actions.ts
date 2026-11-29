@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 
 import { photoshoots, pricedPlans } from "@/data/pricing";
 import { isLocale } from "@/i18n/config";
+import type { ManualStatus } from "@/lib/admin/kimono";
+import { kimonoStatusLabel } from "@/lib/admin/labels";
 import { AdminError, type RefundChoice } from "@/lib/admin/service";
-import { adminService, requireAdmin } from "@/lib/admin/session";
+import { adminService, kimonoService, requireAdmin } from "@/lib/admin/session";
 import { boundDatabase } from "@/lib/booking/server";
 import type { BalanceMethod } from "@/lib/booking/types";
 import { notifyBookingConfirmed, sendDueReminders } from "@/lib/email/notify";
@@ -162,5 +164,69 @@ export async function resolvePaymentAction(_: ActionState, form: FormData) {
   return run(async () => {
     await adminService().resolvePaymentEvent(await requireAdmin(), text(form, "provider"), text(form, "eventId"), new Date());
     return "Đã đánh dấu là đã xử lý.";
+  });
+}
+
+const kimonoInput = (form: FormData) => ({
+  code: text(form, "code"),
+  planId: text(form, "planId"),
+  size: text(form, "size"),
+  color: text(form, "color"),
+  notes: text(form, "notes"),
+});
+
+export async function createKimonoAction(_: ActionState, form: FormData): Promise<ActionState> {
+  let id: string;
+  try {
+    id = (await kimonoService().create(await requireAdmin(), kimonoInput(form), new Date())).id;
+  } catch (error) {
+    if (error instanceof AdminError) return { error: error.message };
+    console.error("Adding a kimono failed", error);
+    return { error: "Có lỗi không mong muốn. Hãy thử lại." };
+  }
+  redirect(`/admin/kimonos/${id}`);
+}
+
+export async function updateKimonoAction(_: ActionState, form: FormData) {
+  return run(async () => {
+    await kimonoService().update(await requireAdmin(), text(form, "id"), kimonoInput(form), new Date());
+    return "Đã lưu.";
+  });
+}
+
+export async function kimonoStatusAction(_: ActionState, form: FormData) {
+  return run(async () => {
+    const status = text(form, "status") as ManualStatus;
+    await kimonoService().setStatus(await requireAdmin(), text(form, "id"), status, new Date());
+    return `Đã chuyển sang "${kimonoStatusLabel[status] ?? status}".`;
+  });
+}
+
+export async function markAllCleanedAction() {
+  return run(async () => {
+    const done = await kimonoService().markAllCleaned(await requireAdmin(), new Date());
+    return done ? `Đã đưa ${done} bộ về trạng thái sẵn sàng.` : "Không có bộ nào đang giặt.";
+  });
+}
+
+export async function assignKimonoAction(_: ActionState, form: FormData) {
+  return run(async () => {
+    const kimono = await kimonoService().assign(await requireAdmin(), text(form, "bookingId"), text(form, "kimonoId"), new Date());
+    return `Đã gán bộ ${kimono.code}.`;
+  });
+}
+
+export async function returnKimonoAction(_: ActionState, form: FormData) {
+  return run(async () => {
+    const to = text(form, "to") as "cleaning" | "available" | "repair";
+    const kimono = await kimonoService().returnKimono(await requireAdmin(), text(form, "kimonoId"), to, new Date());
+    return `Đã nhận lại bộ ${kimono.code}.`;
+  });
+}
+
+export async function unassignKimonoAction(_: ActionState, form: FormData) {
+  return run(async () => {
+    const kimono = await kimonoService().unassign(await requireAdmin(), text(form, "kimonoId"), new Date());
+    return `Đã bỏ gán bộ ${kimono.code}.`;
   });
 }

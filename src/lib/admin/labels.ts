@@ -1,6 +1,8 @@
 import type { Locale } from "@/i18n/config";
 import type { BalanceMethod, BookingStatus, PaymentProvider } from "@/lib/booking/types";
 
+import type { KimonoStatus } from "./kimono";
+
 /** Vietnamese words for the admin screens and the shop's emails. */
 export const statusLabel: Record<BookingStatus, string> = {
   pending: "Đang chờ cọc",
@@ -45,3 +47,14 @@ export const paymentOutcomeLabel: Record<string, string> = {
 /** Who did something to a booking, as shown in its log. Admins appear by email. */
 export const actorLabel = (actor: string) =>
   ({ guest: "khách (qua link email)", stripe: "Stripe", paypal: "PayPal" })[actor] ?? actor;
+
+export const kimonoStatusLabel: Record<KimonoStatus, string> = {
+  available: "Sẵn sàng",
+  rented: "Đang cho thuê",
+  cleaning: "Đang giặt",
+  repair: "Cần sửa",
+  retired: "Ngừng dùng",
+};
+
+/** "M", "Free size", "120 cm". */
+export const sizeLabel = (size: string) => (!size ? "—" : size === "F" ? "Free size" : /^\d+$/.test(size) ? `${size} cm` : size);

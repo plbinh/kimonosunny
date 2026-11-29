@@ -65,6 +65,23 @@ Xem dữ liệu: `npx wrangler d1 execute kimonosunny --remote --command "SELECT
 
 Giao diện tiếng Việt cho tiệm: lịch trong ngày theo khung giờ, tìm lịch hẹn, ghi nhận khách đến / hoàn tất (thu phần còn lại) / không đến, đổi giờ, huỷ và hoàn cọc theo chính sách 3 ngày, ghi chú nội bộ, nhật ký thao tác, lịch tháng, chỉnh sức chứa từng ngày/khung giờ, tạo lịch hẹn cho khách gọi điện hoặc đến thẳng. Chỉ chủ tiệm mới được huỷ/hoàn cọc, chỉnh sức chứa, xem **Báo cáo** (tiền cọc, đã thu, còn phải thu, tỉ lệ không đến, theo gói, ngôn ngữ, quốc gia; tải CSV) và trang **Thanh toán** (thông báo từ webhook).
 
+### Kho kimono
+
+Trang **Kimono** (`/admin/kimonos`, cả chủ tiệm và nhân viên) quản lý từng bộ: mã (ví dụ `F-012`), gói, size, màu/hoa văn, ghi chú, ảnh và trạng thái *sẵn sàng*, *đang cho thuê*, *đang giặt*, *cần sửa*, *ngừng dùng* (chỉ chủ tiệm cho ngừng dùng).
+
+- Trong trang lịch hẹn, nhân viên gán từng bộ cho khách (gói khách đã đặt hiện trước), nhận lại khi khách trả (đem giặt, sẵn sàng hoặc cần sửa), hoặc bỏ gán nếu gán nhầm. Bấm **Hoàn tất** lịch hẹn thì các bộ khách còn giữ tự chuyển sang *đang giặt*; trang Kimono có nút đưa tất cả bộ đang giặt về *sẵn sàng*.
+- Mỗi bộ có lịch sử khách đã mặc và nhật ký thao tác.
+- Kho không chặn khách đặt online. Trang Hôm nay và lịch tháng báo **thiếu kimono** khi một gói có nhiều khách trong ngày hơn số bộ dùng được (sẵn sàng, đang cho thuê, đang giặt; không tính bộ cần sửa). Gói chưa nhập bộ nào thì chỉ ghi "chưa nhập kho".
+- Ảnh chụp từ điện thoại được thu nhỏ còn tối đa 1600 px ngay trên máy rồi lưu vào Cloudflare R2 (bucket `kimonosunny-photos`, binding `KIMONO_PHOTOS`). Ảnh chỉ xem được khi đã đăng nhập admin.
+
+Bật R2 trước khi deploy (một lần): Cloudflare dashboard → **R2 Object Storage** → bật R2 (gói miễn phí 10 GB, cần thêm phương thức thanh toán), rồi tạo bucket:
+
+```bash
+npx wrangler r2 bucket create kimonosunny-photos
+```
+
+Chưa có bucket thì `npm run deploy` báo lỗi vì `wrangler.jsonc` đã khai báo binding. Trên máy (`npm run dev`, `npm run preview`) R2 chạy giả lập trong `.wrangler/`, không cần bật.
+
 ### Khách tự đổi hoặc huỷ lịch
 
 Email xác nhận, nhắc lịch và đổi lịch có nút mở trang `/<ngôn ngữ>/book/manage?token=…`. Mỗi email có một link bí mật riêng; database chỉ lưu mã băm của link. Theo đúng chính sách trên web:

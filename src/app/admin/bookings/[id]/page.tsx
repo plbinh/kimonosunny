@@ -1,16 +1,19 @@
 import Link from "next/link";
 
 import { ActionForm } from "@/components/admin/ActionForm";
+import { KimonoPhoto, planName } from "@/components/admin/kimono";
+import { ReturnButtons } from "@/components/admin/ReturnButtons";
 import { buttonClass, Card, Field, ghostButtonClass, inputClass, NoAccess, Problem, StatusBadge } from "@/components/admin/ui";
 import { findPhotoshoot, formatYen } from "@/data/pricing";
 import { dayTitle, stamp } from "@/lib/admin/format";
-import { actorLabel, languageLabel, methodLabel, providerLabel } from "@/lib/admin/labels";
+import { actorLabel, languageLabel, methodLabel, providerLabel, sizeLabel } from "@/lib/admin/labels";
 import { AdminError } from "@/lib/admin/service";
-import { adminService, currentAdmin } from "@/lib/admin/session";
+import { adminService, currentAdmin, kimonoService } from "@/lib/admin/session";
 import { policyRefund as refundByPolicy } from "@/lib/booking/cancellation";
 import { slotTimes, tokyoToday } from "@/lib/booking/time";
 
 import {
+  assignKimonoAction,
   cancelAction,
   checkInAction,
   completeAction,
@@ -18,6 +21,7 @@ import {
   notesAction,
   reopenAction,
   rescheduleAction,
+  unassignKimonoAction,
 } from "../../actions";
 
 type Props = { params: Promise<{ id: string }> };
@@ -54,12 +58,25 @@ export default async function BookingPage({ params }: Props) {
 
   let data;
   try {
-    data = await adminService().booking(id);
+    const kimonos = kimonoService();
+    const [record, lent, available] = await Promise.all([
+      adminService().booking(id),
+      kimonos.forBooking(id),
+      kimonos.list({ status: "available" }),
+    ]);
+    data = { ...record, lent, available };
   } catch (error) {
     if (error instanceof AdminError) return <Problem>{error.message}</Problem>;
     throw error;
   }
-  const { booking, log } = data;
+  const { booking, log, lent, available } = data;
+  const bookedPlans = new Set(booking.quote.lines.filter((l) => l.kind === "plan").map((l) => l.id));
+  const canLend = booking.status === "confirmed" || booking.status === "checked_in";
+  // Kimonos of the plans the guests booked come first in the list.
+  const lendGroups = [
+    { label: "Gói khách đã đặt", items: available.filter((k) => bookedPlans.has(k.planId)) },
+    { label: "Gói khác", items: available.filter((k) => !bookedPlans.has(k.planId)) },
+  ].filter((group) => group.items.length > 0);
   const now = new Date();
   const today = tokyoToday(now);
   const deposit = booking.payment?.amount ?? 0;
@@ -186,6 +203,67 @@ export default async function BookingPage({ params }: Props) {
             </dl>
             {booking.cancelReason && <p className="mt-2 text-sm text-ink-soft">Lý do huỷ: {booking.cancelReason}</p>}
           </Card>
+
+          {(canLend || lent.length > 0) && (
+            <Card title={`Kimono (${lent.length}/${booking.guests} khách)`}>
+              {lent.length > 0 && (
+                <ul className="mb-3 space-y-3">
+                  {lent.map((kimono) => (
+                    <li key={kimono.id} className="flex gap-3">
+                      <KimonoPhoto kimono={kimono} size={56} />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <Link href={`/admin/kimonos/${kimono.id}`} className="font-mono font-semibold underline">
+                          {kimono.code}
+                        </Link>
+                        <span className="text-ink-soft">
+                          {" "}
+                          · {planName(kimono.planId)} · {sizeLabel(kimono.size)}
+                          {kimono.color && ` · ${kimono.color}`}
+                        </span>
+                        {kimono.returnedAt ? (
+                          <p className="text-xs text-ink-soft">Đã trả lúc {stamp(kimono.returnedAt)}</p>
+                        ) : (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                            <ReturnButtons kimonoId={kimono.id} />
+                            <ActionForm action={unassignKimonoAction} confirm={`Bỏ gán bộ ${kimono.code}?`}>
+                              <input type="hidden" name="kimonoId" value={kimono.id} />
+                              <button className="text-xs text-ink-soft underline">Bỏ gán</button>
+                            </ActionForm>
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canLend &&
+                (available.length === 0 ? (
+                  <p className="text-sm text-ink-soft">
+                    Không còn bộ nào sẵn sàng. <Link href="/admin/kimonos" className="underline">Xem kho</Link>
+                  </p>
+                ) : (
+                  <ActionForm action={assignKimonoAction} className="flex flex-wrap gap-2">
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <select name="kimonoId" required defaultValue="" className={`${inputClass} min-w-0 flex-1`} aria-label="Bộ kimono">
+                      <option value="" disabled>
+                        Chọn bộ để gán cho khách
+                      </option>
+                      {lendGroups.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.items.map((k) => (
+                            <option key={k.id} value={k.id}>
+                              {k.code} · {planName(k.planId)} · {sizeLabel(k.size)}
+                              {k.color ? ` · ${k.color}` : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <button className={ghostButtonClass}>Gán</button>
+                  </ActionForm>
+                ))}
+            </Card>
+          )}
 
           <Card title="Ghi chú nội bộ">
             <ActionForm action={notesAction}>

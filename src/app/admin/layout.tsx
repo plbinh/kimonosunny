@@ -25,7 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur">
               <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-8">
                 <div className="flex items-center justify-between gap-4">
-                  <Link href="/admin" className="text-lg font-bold tracking-tight">
+                  <Link href="/admin" className="shrink-0 text-lg font-bold tracking-tight whitespace-nowrap">
                     Sunny <span className="font-normal text-ink-soft">· Quản trị</span>
                   </Link>
                   <p className="text-right text-xs text-ink-soft md:hidden">

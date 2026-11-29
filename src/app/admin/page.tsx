@@ -4,7 +4,8 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { BookingRow, Card, ghostButtonClass, inputClass, NoAccess, Problem } from "@/components/admin/ui";
 import { formatYen } from "@/data/pricing";
 import { dayTitle } from "@/lib/admin/format";
-import { adminService, currentAdmin } from "@/lib/admin/session";
+import { planName } from "@/components/admin/kimono";
+import { adminService, currentAdmin, kimonoService } from "@/lib/admin/session";
 import { addDays, isValidDate, tokyoToday } from "@/lib/booking/time";
 
 import { remindersAction } from "./actions";
@@ -28,10 +29,11 @@ export default async function TodayPage({ searchParams }: Props) {
     return <Problem>{(error as Error).message}</Problem>;
   }
 
-  const [day, found, alerts] = await Promise.all([
+  const [day, found, alerts, kimonos] = await Promise.all([
     admin.day(date, now),
     query ? admin.search(query) : Promise.resolve(null),
     user.role === "owner" ? admin.openPaymentAlerts() : Promise.resolve(0),
+    kimonoService().dayDemand(date, now),
   ]);
   const active = day.bookings.filter((b) => b.status !== "cancelled");
   const cancelled = day.bookings.filter((b) => b.status === "cancelled");
@@ -153,6 +155,24 @@ export default async function TodayPage({ searchParams }: Props) {
           })}
         </ol>
       </Card>
+
+      {kimonos.length > 0 && (
+        <Card title="Kimono trong ngày" aside={<Link href="/admin/kimonos" className="text-sm underline">Xem kho</Link>}>
+          <ul className="divide-y divide-line text-sm">
+            {kimonos.map((row) => (
+              <li key={row.planId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
+                <span className={row.short ? "font-semibold text-vermilion" : "font-medium"}>{planName(row.planId)}</span>
+                <span className={`tabular-nums ${row.short ? "text-vermilion" : "text-ink-soft"}`}>
+                  {row.registered
+                    ? `${row.booked} khách · ${row.usable} bộ dùng được · ${row.ready} sẵn sàng ngay${row.short ? " · THIẾU" : ""}`
+                    : `${row.booked} khách · chưa nhập kho`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-soft">Bộ dùng được gồm bộ sẵn sàng, đang cho thuê và đang giặt; không tính bộ cần sửa.</p>
+        </Card>
+      )}
 
       {cancelled.length > 0 && (
         <Card title="Đã huỷ">

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ghostButtonClass, NoAccess, Problem } from "@/components/admin/ui";
 import { mondayIndex, monthTitle, shiftMonth } from "@/lib/admin/format";
-import { adminService, currentAdmin } from "@/lib/admin/session";
+import { adminService, currentAdmin, kimonoService } from "@/lib/admin/session";
 import { tokyoToday } from "@/lib/booking/time";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -18,8 +18,11 @@ export default async function CalendarPage({ searchParams }: Props) {
   const month = typeof params.month === "string" && /^\d{4}-\d{2}$/.test(params.month) ? params.month : today.slice(0, 7);
 
   let days;
+  let short: Set<string>;
   try {
-    days = await adminService().month(month, now);
+    const [summaries, shortages] = await Promise.all([adminService().month(month, now), kimonoService().monthShortages(month, now)]);
+    days = summaries;
+    short = new Set(shortages);
   } catch (error) {
     return <Problem>{(error as Error).message}</Problem>;
   }
@@ -80,6 +83,9 @@ export default async function CalendarPage({ searchParams }: Props) {
                       {day.bookings} lịch · {day.guests} khách
                     </span>
                   )}
+                  {short.has(day.date) && (
+                    <span className="block text-[0.7rem] leading-tight font-semibold text-vermilion sm:text-xs">Thiếu kimono</span>
+                  )}
                   <span className="block h-1 overflow-hidden rounded-full bg-paper-2" aria-hidden>
                     <span
                       className={`block h-full ${fill > 0.8 ? "bg-vermilion" : "bg-gold"}`}
@@ -92,7 +98,10 @@ export default async function CalendarPage({ searchParams }: Props) {
           );
         })}
       </div>
-      <p className="text-xs text-ink-soft">Thanh màu là tỉ lệ khách trên sức chứa của cả ngày. Bấm vào một ngày để xem chi tiết.</p>
+      <p className="text-xs text-ink-soft">
+        Thanh màu là tỉ lệ khách trên sức chứa của cả ngày. &quot;Thiếu kimono&quot;: một gói có nhiều khách hơn số bộ dùng được. Bấm vào
+        một ngày để xem chi tiết.
+      </p>
     </div>
   );
 }
