@@ -7,6 +7,7 @@ import heroImage from "@/assets/images/hero.webp";
 import hairImage from "@/assets/images/hair-4.webp";
 import { BookButton } from "@/components/BookButton";
 import { Accent } from "@/components/Accent";
+import { FallingLeaves } from "@/components/FallingLeaves";
 import { scrollToTarget, useLenis } from "@/components/SmoothScroll";
 import { designCountRounded } from "@/data/kimono";
 import { Rich, useI18n } from "@/i18n/I18nProvider";
@@ -63,6 +64,7 @@ export function Hero() {
       id="top"
       className="relative mx-auto grid min-h-[100svh] max-w-[1440px] items-center gap-12 px-5 pt-28 pb-16 md:px-10 lg:grid-cols-12 lg:gap-8 lg:pt-24"
     >
+      <FallingLeaves />
       <div data-hero-copy className="lg:col-span-7">
         <p
           data-hero-reveal
