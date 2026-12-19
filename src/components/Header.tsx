@@ -61,12 +61,18 @@ export function Header() {
     requestAnimationFrame(() => scrollToTarget(lenis, href));
   };
 
+  const overDarkHero = !scrolled && !open;
+
   return (
     <>
       <header
         ref={root}
-        className={`fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow] duration-500 ${
-          scrolled && !open ? "bg-paper/80 shadow-[0_1px_0_var(--color-line)] backdrop-blur-xl" : ""
+        className={`fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow,color] duration-500 ${
+          scrolled && !open
+            ? "bg-paper/85 text-ink shadow-[0_1px_0_var(--color-line)] backdrop-blur-xl"
+            : overDarkHero
+              ? "bg-gradient-to-b from-night/65 via-night/25 to-transparent text-paper"
+              : "text-ink"
         }`}
       >
         <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between px-5 md:px-10">
@@ -79,7 +85,11 @@ export function Header() {
             <Image src={logo} alt="" className="h-11 w-auto" priority />
             <span className="hidden leading-tight sm:block">
               <span className="block font-display text-xl font-semibold tracking-wide">Sunny</span>
-              <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.3em] text-ink-soft">
+              <span
+                className={`block text-[0.6rem] font-semibold uppercase tracking-[0.3em] transition-colors duration-300 ${
+                  overDarkHero ? "text-paper/75" : "text-ink-soft"
+                }`}
+              >
                 {t.common.brandTagline}
               </span>
             </span>
@@ -103,14 +113,21 @@ export function Header() {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <LanguageSwitcher />
-            <BookButton className="hidden !px-5 !py-2.5 sm:inline-flex" />
+            <LanguageSwitcher tone={overDarkHero ? "dark" : "light"} />
+            <div className="hidden sm:block">
+              <BookButton
+                variant={overDarkHero ? "gold" : "solid"}
+                className="!px-5 !py-2.5"
+              />
+            </div>
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls="mobile-menu"
-              className="relative z-50 flex size-11 items-center justify-center rounded-full border border-ink/15 lg:hidden"
+              className={`relative z-50 flex size-11 items-center justify-center rounded-full border transition-colors duration-300 lg:hidden ${
+                overDarkHero ? "border-paper/30 text-paper" : "border-ink/15 text-ink"
+              }`}
             >
               <span className="sr-only">{open ? t.common.closeMenu : t.common.openMenu}</span>
               <span className="relative block h-3 w-5">

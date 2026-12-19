@@ -108,8 +108,8 @@ p:is(:lang(ja), :lang(ko), :lang(zh)) {
 }
 
 [data-hero-title]:is(:lang(ja), :lang(ko), :lang(zh)) {
-  font-size: clamp(2.4rem, 5.6vw, 5.2rem);
-  line-height: 1.2;
+  font-size: clamp(2.35rem, 5.2vw, 4.6rem);
+  line-height: 1.18;
 }
 
 [data-title]:is(:lang(ja), :lang(ko), :lang(zh)) {
@@ -161,7 +161,7 @@ p:is(:lang(ja), :lang(ko), :lang(zh)) {
   position: absolute;
   inset-block: 0;
   left: 50%;
-  z-index: -1;
+  z-index: 2;
   width: 100vw;
   translate: -50% 0;
   overflow: hidden;
@@ -226,6 +226,15 @@ p:is(:lang(ja), :lang(ko), :lang(zh)) {
 .momiji-leaf[data-tone="gold"] {
   --leaf-light: #f3c44f;
   --leaf-dark: #cf8a1b;
+}
+
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes falling-drop {

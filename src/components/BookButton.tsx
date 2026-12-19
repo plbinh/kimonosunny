@@ -10,6 +10,7 @@ type Props = {
   className?: string;
   /** Path without the language prefix, e.g. "/book?plan=kids". */
   href?: string;
+  tabIndex?: number;
 };
 
 const styles = {
@@ -18,11 +19,12 @@ const styles = {
   gold: "bg-gold text-night hover:bg-paper",
 };
 
-export function BookButton({ variant = "solid", label, className = "", href = BOOKING_PATH }: Props) {
+export function BookButton({ variant = "solid", label, className = "", href = BOOKING_PATH, tabIndex }: Props) {
   const { t } = useI18n();
   return (
     <LocaleLink
       href={href}
+      tabIndex={tabIndex}
       className={`group inline-flex items-center gap-3 rounded-full px-7 py-3.5 text-sm font-semibold tracking-wide transition-colors duration-500 ${styles[variant]} ${className}`}
     >
       {label ?? t.common.bookNow}

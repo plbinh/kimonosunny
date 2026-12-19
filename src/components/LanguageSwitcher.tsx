@@ -12,7 +12,7 @@ import { prepareLocaleSwitch } from "@/i18n/switch";
  * Button with a menu of languages. Each entry is a real link to the same page in that
  * language; with JavaScript it also keeps the query string and the scroll position.
  */
-export function LanguageSwitcher({ className = "" }: { className?: string }) {
+export function LanguageSwitcher({ className = "", tone = "light" }: { className?: string; tone?: "light" | "dark" }) {
   const { locale, t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
@@ -57,7 +57,11 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`${t.common.changeLanguage} (${localeSettings[locale].name})`}
-        className="flex h-11 items-center gap-1.5 rounded-full border border-ink/15 px-3.5 text-xs font-semibold tracking-[0.12em] transition-colors duration-300 hover:border-ink"
+        className={`flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold tracking-[0.12em] transition-colors duration-300 ${
+          tone === "dark"
+            ? "border-paper/30 text-paper hover:border-paper"
+            : "border-ink/15 text-ink hover:border-ink"
+        }`}
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-[1.6]">
           <circle cx="12" cy="12" r="9" />
@@ -76,7 +80,7 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
       <ul
         id={menuId}
         aria-label={t.common.language}
-        className={`absolute top-full right-0 z-10 mt-2 min-w-44 origin-top-right rounded-2xl border border-line bg-paper p-1.5 shadow-[0_20px_50px_-20px_rgb(28_25_21/0.35)] transition-[opacity,translate,scale,visibility] duration-300 ease-out-expo ${
+        className={`absolute top-full right-0 z-10 mt-2 min-w-44 origin-top-right rounded-2xl border border-line bg-paper p-1.5 text-ink shadow-[0_20px_50px_-20px_rgb(28_25_21/0.35)] transition-[opacity,translate,scale,visibility] duration-300 ease-out-expo ${
           open ? "visible translate-y-0 scale-100 opacity-100" : "invisible -translate-y-1 scale-95 opacity-0"
         }`}
       >
